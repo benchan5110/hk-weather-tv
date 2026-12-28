@@ -213,6 +213,16 @@ class MainActivity : Activity() {
                 send("MENU")          // WebView 收唔到 MENU，由此轉發
                 return true
             }
+            // 上一頁／下一頁：WebView 自己有機會當捲動消費掉，唔一定派到 JS keydown，
+            // 所以由殼直接轉發。有呢兩個鍵的遙控（部分鍵盤式／飛鼠遙控）可以一次跳 6 站。
+            KeyEvent.KEYCODE_PAGE_UP -> {
+                send("PGUP")
+                return true
+            }
+            KeyEvent.KEYCODE_PAGE_DOWN -> {
+                send("PGDN")
+                return true
+            }
         }
         return super.onKeyDown(keyCode, event)
     }
