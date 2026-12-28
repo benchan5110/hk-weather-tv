@@ -1,6 +1,7 @@
 # HK Weather TV
 
 [![no-java-guard](https://github.com/benchan5110/hk-weather-tv/actions/workflows/no-java.yml/badge.svg)](https://github.com/benchan5110/hk-weather-tv/actions/workflows/no-java.yml)
+[![gradle-build](https://github.com/benchan5110/hk-weather-tv/actions/workflows/gradle-build.yml/badge.svg)](https://github.com/benchan5110/hk-weather-tv/actions/workflows/gradle-build.yml)
 
 香港天文台電視天氣 —— 給 Android TV / 電視盒子的大屏天氣板。
 
@@ -8,12 +9,12 @@
 
 ## 下載
 
-**[HKWeatherTV-v2.1-kotlin.apk](https://github.com/benchan5110/hk-weather-tv/releases/latest)** — 672,434 bytes，普通側載安裝，不需要 ADB、不需要 root、不需要開發者選項。
+**[HKWeatherTV-v2.2-kotlin.apk](https://github.com/benchan5110/hk-weather-tv/releases/latest)** — 680,367 bytes，普通側載安裝，不需要 ADB、不需要 root、不需要開發者選項。
 
-- SHA-256：`BFC51F446190C736068C3361A26B6D7C3957462A2E93FAC5E4DEE7FF3CCEE5EF`
+- SHA-256：`87F11742FF3DEA8A4B1B4C17084200AD523F11908928B81F2E299F91D02F092B`
 - 簽名憑證 SHA-256：`FAD054BEEF0D6F55993F6F29202E2839AB0C47A488A92665619E85425AA5F71F`
 
-v2.1 與 v1.4–v2.0 同一把簽名，可直接覆蓋安裝；裝了 v1.8 之後，以後的版本可以在電視上自己更新（見下節）。
+v2.2 與 v1.4–v2.1 同一把簽名，可直接覆蓋安裝；裝了 v1.8 之後，以後的版本可以在電視上自己更新（見下節）。
 
 想自己改界面就不用裝這個 APK，直接改 `web/index.html` 再按下節編譯。
 
@@ -23,7 +24,7 @@ v2.1 與 v1.4–v2.0 同一把簽名，可直接覆蓋安裝；裝了 v1.8 之�
 
 **MENU → 設定 → （第一行）立即更新 → OK**
 
-- 設定第一行平時寫「檢查更新」；查到有新版本就變成橙色「立即更新」，副標寫清 `v2.1 → v2.2` 與檔案大小
+- 設定第一行平時寫「檢查更新」；查到有新版本就變成橙色「立即更新」，副標寫清 `v2.2 → v2.3` 與檔案大小
 - 按 OK 之後交給系統下載器（通知欄有進度），下載完自動拉起安裝器；選區與設定保留
 - Android 8.0 起要另外允許「安裝未知應用」，第一次按會直接跳去該設定頁，允許後返回再按一次
 - 啟動時會靜默查一次（6 小時快取，唔會不停問 GitHub）；查到有新版只在右下角出一個橙色膠囊提示，**不會自己彈窗蓋住天氣**
@@ -119,7 +120,7 @@ v2.1 與 v1.4–v2.0 同一把簽名，可直接覆蓋安裝；裝了 v1.8 之�
 - **純唯讀**：0 個 POST、0 個上傳端點
 - **不讀 GPS**、不讀電訊商、不讀裝置識別碼
 - IP 定位只把 IP 交給上述公開服務換取「大概城市／座標」，用不到時可完全手動揀區
-- v2.1 的反向代理只認一個前綴 `https://maps.weather.gov.hk/ocf/dat/`，仍是天文台官方主機、仍是 GET、UA 固定寫 `HKWeatherTV-TV/Android`，不帶任何識別資訊，也不接受頁面傳入任意網址
+- v2.1 的反向代理只認一個前綴 `https://maps.weather.gov.hk/ocf/dat/`，仍是天文台官方主機、仍是 GET、UA 固定寫 `HKWeatherTV-TV/Android <版本>`（v2.2 起版本號由 Gradle 的 `BuildConfig` 帶入），不帶任何識別資訊，也不接受頁面傳入任意網址
 - Android 權限只有 `INTERNET`、`ACCESS_NETWORK_STATE`，以及 v1.8 起為安裝更新而加的 `REQUEST_INSTALL_PACKAGES`（Android 8+ 才用到，低版本系統忽略）
 - 外殼 dex 內只有一個外部地址：`http://localhost/`（本地 assets 映射，不出網）；無 IP 直連、無簡訊／通話／定位／通訊錄 API
 
@@ -160,9 +161,16 @@ web/index.html                                 整個 App（單檔，所有邏�
 android/app/src/main/kotlin/.../MainActivity.kt  Kotlin 外殼（全屏、載入 assets、轉發按鍵）
 android/app/src/main/AndroidManifest.xml
 android/app/src/main/res/                      圖示、banner、字串、network_security_config
-android/build.ps1                              從零編譯 + 簽名 + 對齊
+android/app/build.gradle.kts                   模組配置：版本號、簽名、assets 指向 web/
+build.gradle.kts / settings.gradle.kts         插件版本與模組位置（:app → android/app）
+gradle.properties
+gradlew / gradlew.bat / gradle/wrapper/        固定用 Gradle 7.6.4
+local.properties                               SDK 路徑與 keystore 路徑／密碼（不入版本庫）
+android/build.ps1                              v2.2 前的舊建置腳本，保留作回退
 docs/                                          截圖
 ```
+
+版本號只在 `android/app/build.gradle.kts` 的 `APP_VERSION_CODE` / `APP_VERSION_NAME` 與 `web/index.html` 的 `var VER` 兩處；前者管 APK，後者管界面顯示與更新比對。
 
 改介面、加功能、改 API 全部只需要改 `web/index.html`；外殼寫好之後不用碰。
 
@@ -184,28 +192,41 @@ docs/                                          截圖
 
 兩邊都不新增 Java。
 
-這條規矩不是靠自覺守：`.github/workflows/no-java.yml` 會在每次 push / PR 時檢查，倉庫一旦出現任何 `.java` 檔，或建置腳本出現 `javac`，CI 直接紅燈。上面那個 badge 就是它的狀態。
+這條規矩不是靠自覺守：`.github/workflows/no-java.yml` 會在每次 push / PR 時檢查，倉庫一旦出現任何 `.java` 檔，或建置腳本出現 `javac`，CI 直接紅燈。上面那個 badge 就是它的狀態。第二個 badge `gradle-build` 每次 push 都用 JDK 17 從零編一次（未簽名），確保 clone 落嚟就編得出。
 
 ## 自己編譯
+
+v2.2 起用 Kotlin + Gradle（AGP 7.4.2 / Gradle 7.6.4 / Kotlin 1.9.24），唔再需要手動叫 `aapt2`、`kotlinc`、`d8`。
 
 需要：
 
 - **JDK 17**（Temurin 即可）
-- **Android SDK**：`platforms/android-30`、`build-tools/30.0.3`
-- **Kotlin 編譯器 1.9.24**（`kotlin-compiler-1.9.24.zip` 解壓即有 `bin/kotlinc.bat`）
+- **Android SDK**：`platforms/android-30`、`build-tools/30.0.3`（AGP 7.4 可以直接用 android-30，不必裝 33／34）
+
+在倉庫根目錄建一個 `local.properties`（已在 `.gitignore`，不會入庫）：
+
+```properties
+sdk.dir=C\:\\Android\\sdk
+hkweather.keystore=C\:\\path\\to\\hko.keystore
+hkweather.kspass=你的store密碼
+hkweather.alias=你的alias
+```
 
 然後：
 
 ```powershell
-$env:ANDROID_SDK_ROOT = "C:\Android\sdk"
-$env:JAVA_HOME        = "C:\Java\jdk-17"
-# 若 kotlinc 不在 PATH，用 -Kotlinc 指定
-pwsh ./android/build.ps1 -Kotlinc "C:\kotlin\kotlinc\bin\kotlinc.bat"
+./gradlew assembleRelease
 ```
 
-首次執行會自動用 `keytool` 生成一把 `hko.keystore`（密碼在腳本內，只供本機測試；正式發布請換成你自己的 keystore 並妥善保管）。產物在 `android/out/`。
+產物在 `android/app/build/outputs/apk/release/HKWeatherTV-v2.2-release.apk`。
 
-**不要把 `*.keystore` 上傳到倉庫**（`.gitignore` 已排除）。
+- `web/index.html` 直接當 `assets/index.html`（`sourceSets` 指向 `../../web`），**不用複製**，改完 HTML 直接重編就得
+- `local.properties` 沒寫 keystore 時仍可編（出未簽名 APK），只是裝不上機；GitHub Actions 就是這樣做「能不能編」的檢查
+- `android/build.ps1` 保留作回退：舊的 aapt2 + kotlinc + d8 手寫流程，行為與 Gradle 版等價（同一套 SDK、同一把 keystore、同樣 minSdk 21 / targetSdk 30 / JVM target 1.8）
+
+**不要把 `*.keystore` 或 `local.properties` 上傳到倉庫**（`.gitignore` 已排除）。
+
+編譯時若見到幾行 `e: ... kotlin-stdlib ... metadata is 1.9.0, expected version is 1.7.1`，那是 AGP 7.4 內建的 R8 讀不懂 Kotlin 1.9 的 metadata 版本，屬提示而非錯誤，不影響 dex 與 APK。
 
 ## 已知限制
 
@@ -222,6 +243,7 @@ pwsh ./android/build.ps1 -Kotlinc "C:\kotlin\kotlinc\bin\kotlinc.bat"
 
 ## 版本
 
+- **v2.2** — **建置鏈遷移到 Kotlin + Gradle**（AGP 7.4.2 / Gradle 7.6.4 / Kotlin 1.9.24），取代原本手寫的 `build.ps1`（aapt2 + kotlinc + d8）。功能與界面與 v2.1 一致，驗收三條：**裝得到、跑得起、簽名指紋與 v2.1 完全相同**（`FAD054BE…5F71F`），可覆蓋安裝。版本號由 `defaultConfig` 提供（`versionCode 11` / `versionName 2.2`），Manifest 不再寫 `package`／`versionCode`／`versionName`／`uses-sdk`，只用 `namespace`；`web/index.html` 直接當 assets，改 HTML 不用再手動複製。keystore 路徑與密碼改由 `local.properties` 提供（不入版本庫），同時開 v1 + v2 簽名。編譯參數刻意與舊腳本等價（`compileSdk 30` / `minSdk 21` / `targetSdk 30` / `build-tools 30.0.3` / JVM target 1.8），另關掉 `ExpiredTargetSdkVersion` 這條 lint（側載 APK，不上 Play，targetSdk 30 是為保住舊 WebView 行為）。附帶好處：外殼 UA 由寫死的 `HKWeatherTV-TV/Android` 改為帶版本號（`BuildConfig.VERSION_NAME`），排查時一眼看得出邊個版本在拉資料。CI 加一條 `gradle-build`：每次 push 用 JDK 17 + Gradle wrapper 從零編一次，出錯即紅燈。
 - **v2.1** — 新增**第五視圖「逐小時」**：取天文台 OCF 格點（`maps.weather.gov.hk/ocf/dat/`）的未來 24 小時，每格鐘點／溫度／濕度／風向風速，底色按溫度由藍漸變到橙；27 個觀測站各自映射到所屬 0.1° 格點（市區 11 站同屬 G153），同格點換站不重複發請求。因為該主機不發 CORS 標頭，外殼加**白名單反向代理**（`shouldInterceptRequest` 新舊兩個重載，只認一個前綴，GET + 固定 UA，逾時 8 秒，非 200 回 `null` 走降級）。主頁大字溫度旁加**今日最低–最高**（取九日預報第一日，零額外請求）。設定加**第六行「資料狀態」**：逐支列出 12 路接口的「正常／失敗／未查」與時刻。▲▼ 由四檔擴為五檔；後三檔的左下提示由「返回預報」改寫成「BACK 回 5 天」（五檔循環後 ▲▼ 唔再係「返回」語意，寫清楚免盲按）。修好一個既有問題：設定面板開著時按 BACK，在 5 天模式下會直接退出 App（模態狀態未回報原生），現已一併納入 `setPicker` 回報。
 - **v2.0** — 新增**今日天文**第四個視圖與三組天文台公開數據接口：日出／日中／日落（`SRS`，附日照時長）、月出／月中／月落（`MRS`）、能見度四站（`LTMV`）、過去一小時閃電次數（`LHL`，含分區明細），再加上既有的**特別天氣提示**（`swt`）；▲▼ 由三檔擴為四檔循環，footer 膠囊加 `今日天文`。設定面板加**自動輪播（Kiosk）**：每 20 秒換一個視圖，開著浮層或 App 在背景時暫停，記在 localStorage。請求數由 5/6 支增至 10 支，全部失敗可降級（天文頁顯示「暫無資料」而主頁照常）
 - **v1.8** — App 內**線上更新**：MENU → 設定 → 立即更新，交系統下載器下載新 APK 並拉起安裝器（外殼用 `DownloadManager` + `content://` URI，不需要 FileProvider、不需要儲存權限）。新增**設定面板**（檢查更新／立即更新、重新整理資料、地區、關閉），MENU 由「立即刷新」改為設定入口；更新查詢 6 小時快取、失敗靜默、只在 footer 出橙色膠囊而不自動彈窗；外殼補三個實機坑：下載失敗不再永卡「下載中」、Android 10 後台限制靠 `onResume` 補拉安裝器、連按兩次不會搶同一個檔案。地區面板最尾的更新格取消（入口統一收進設定）

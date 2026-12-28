@@ -1,5 +1,7 @@
 # 編譯產物
 android/out/
+android/app/build/
+build/
 *.apk
 *.aab
 
@@ -8,10 +10,12 @@ android/out/
 *.jks
 *.p12
 
+# 本機路徑與密碼（SDK 位置、keystore 路徑）
+local.properties
+
 # IDE / 系統
 .idea/
 .gradle/
-build/
 *.iml
 .DS_Store
 Thumbs.db

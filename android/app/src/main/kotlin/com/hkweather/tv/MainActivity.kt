@@ -90,6 +90,12 @@ class MainActivity : Activity() {
         private val PROXY_PREFIXES = arrayOf(
             "https://maps.weather.gov.hk/ocf/dat/"
         )
+
+        /**
+         * v2.2：UA 帶上版本號（由 Gradle 的 BuildConfig 提供，免再手動改字串）。
+         * 伺服器側／排查時一眼看得出是邊個版本在拉資料。
+         */
+        private val UA = "HKWeatherTV-TV/Android " + BuildConfig.VERSION_NAME
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
@@ -249,7 +255,7 @@ class MainActivity : Activity() {
             conn.readTimeout = 8000
             conn.requestMethod = "GET"
             conn.instanceFollowRedirects = true
-            conn.setRequestProperty("User-Agent", "HKWeatherTV-TV/Android")
+            conn.setRequestProperty("User-Agent", UA)
             conn.setRequestProperty("Accept", "application/json,*/*")
 
             val code = conn.responseCode
