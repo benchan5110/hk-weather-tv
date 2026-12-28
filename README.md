@@ -60,7 +60,7 @@
 - Android 權限只有 `INTERNET` 與 `ACCESS_NETWORK_STATE`
 - 外殼 dex 內只有一個外部地址：`http://localhost/`（本地 assets 映射，不出網）
 
-`android/app/src/main/res/xml/network_security_config.xml` 把所有明文 HTTP 封鎖，只放行 `localhost` / `127.0.0.1`。
+`android/app/src/main/res/xml/network_security_config.xml` 把所有明文 HTTP 封鎖，只放行 `localhost` / `127.0.0.1`。這個設定從 API 24 起生效；Manifest 的 `usesCleartextTraffic` 只是留給 API 21–23 的兜底，實際上所有資料端點都是 HTTPS，落不到明文那條路。
 
 ## 截圖
 
