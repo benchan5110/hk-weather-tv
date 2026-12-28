@@ -187,6 +187,45 @@
   .days[data-n="9"] .d-p{font-size:.9rem}
   .days[data-n="9"] .day{padding:2vh .1vw}
 
+  /* ---------- 今日天文（UP/DOWN 第四檔） ----------
+     日出日落／月出月落／能見度／閃電，四個 2×2 卡片。
+     用 nth-child 補 margin 代替 gap（Chromium 49 冇 flex gap）。 */
+  #almanac{display:none;height:40vh;min-height:26vh;width:100%;min-width:0;
+           -webkit-flex:1 1 auto;flex:1 1 auto}
+  body.view-almanac .days{display:none}
+  body.view-almanac #almanac{display:block}
+  body.wd #almanac{height:31vh}
+
+  .al-grid{display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-flex-wrap:wrap;flex-wrap:wrap;
+           height:100%;-webkit-align-content:flex-start;align-content:flex-start}
+  .al-card{width:calc(50% - .45vw);height:calc(50% - .5vh);
+           background:linear-gradient(150deg,rgba(255,255,255,.07),rgba(255,255,255,.03));
+           border:.14rem solid rgba(255,255,255,.13);border-radius:1.1rem;
+           padding:1.5vh 1.1vw;overflow:hidden;
+           display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-flex-direction:column;flex-direction:column;
+           -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}
+  .al-card:nth-child(odd){margin-right:.9vw}
+  .al-card:nth-child(1),.al-card:nth-child(2){margin-bottom:1vh}
+
+  .al-t{font-size:1.14rem;color:#7f96b5;letter-spacing:.14em;font-weight:600;white-space:nowrap;
+        overflow:hidden;text-overflow:ellipsis}
+  .al-row{display:-webkit-box;display:-webkit-flex;display:flex;margin-top:1.1vh}
+  .al-it{-webkit-flex:1 1 0;flex:1 1 0;min-width:0;text-align:center}
+  .al-lab{font-size:1.08rem;color:#8ba1bd;letter-spacing:.05em}
+  .al-v{font-size:2.42rem;font-weight:700;color:#fff;line-height:1.12;
+        margin-top:.3vh;white-space:nowrap}
+  .al-v.warm{color:#ffd86b}
+  .al-v.cool{color:#bcd7ff}
+  .al-note{font-size:1.08rem;color:#7f96b5;margin-top:.9vh;text-align:center}
+  .al-lines{font-size:1.16rem;color:#d3e0f2;line-height:1.5;margin-top:.7vh}
+  .al-lines b{color:#fff;font-weight:700}
+  .al-lines .dim{color:#8ba1bd}
+  .al-empty{font-size:1.12rem;color:#6f86a4;margin-top:.7vh}
+  .al-swt{font-size:1.06rem;color:#ffcf8f;line-height:1.42;margin-top:.7vh;
+          display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
   /* ---------- 分區條 ---------- */
   .strip-wrap{-webkit-flex:0 0 auto;flex:0 0 auto;position:relative;overflow:hidden;
     margin-top:1.5vh;
@@ -365,6 +404,14 @@
                      -webkit-box-shadow:0 0 0 .12rem rgba(255,159,107,.42),0 .6rem 1.6rem rgba(0,0,0,.5);
                      box-shadow:0 0 0 .12rem rgba(255,159,107,.42),0 .6rem 1.6rem rgba(0,0,0,.5)}
 
+  /* 自動輪播開着：整行轉青綠，一眼知「部電視而家自己會轉視圖」 */
+  .set-row.auto .ic{color:#8ce0ff}
+  .set-row.auto .tt{color:#a9e8ff}
+  .set-row.auto .st{color:#7fbdd4}
+  .set-row.auto.focus{background:rgba(100,210,255,.24);border-color:#64d2ff;
+                      -webkit-box-shadow:0 0 0 .12rem rgba(100,210,255,.38),0 .6rem 1.6rem rgba(0,0,0,.5);
+                      box-shadow:0 0 0 .12rem rgba(100,210,255,.38),0 .6rem 1.6rem rgba(0,0,0,.5)}
+
   /* ---------- 線上更新浮層 ---------- */
   #updMask{position:fixed;top:0;right:0;bottom:0;left:0;z-index:90;display:none;
        background:rgba(4,10,20,.80);
@@ -437,6 +484,7 @@
       </div>
       <div class="days" id="days" data-n="5"></div>
       <div id="chart"></div>
+      <div id="almanac"></div>
     </section>
   </main>
 
@@ -521,9 +569,11 @@
   };
 
   var API = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php';
+  // v2.0：氣候與天文資料走另一個端點（日出日落／月出月落／能見度／閃電）
+  var OAPI = 'https://data.weather.gov.hk/weatherAPI/opendata/opendata.php';
   var ICON_BASE = 'https://www.hko.gov.hk/images/HKOWxIconOutline/pic';
   var CACHE_KEY = 'hko_tv_v4';             // v1.5 起升 key：舊快取冇 rain / dataTime 欄位
-  var VER = '1.8';                          // 介面版本，footer 由呢個值顯示（單一來源）
+  var VER = '2.0';                          // 介面版本，footer 由呢個值顯示（單一來源）
   var PREF_KEY = 'hko_tv_pref';
   var GEO_KEY = 'hko_tv_geo';
   var GEO_TTL = 12 * 3600 * 1000;          // IP 定位結果快取 12 小時
@@ -595,6 +645,7 @@
     descOut: document.getElementById('descOut'),
     days: document.getElementById('days'),
     chart: document.getElementById('chart'),
+    almanac: document.getElementById('almanac'),
     fcTitle: document.getElementById('fcTitle'),
     strip: document.getElementById('strip'),
     stripWrap: document.getElementById('stripWrap'),
@@ -625,7 +676,9 @@
     pickerIdx: 0,
     settingsOpen: false,  // 設定面板（MENU）：開著時獨佔方向鍵與 OK
     setIdx: 0,
-    updOpen: false        // 線上更新浮層是否打開（打開時獨佔方向鍵與 OK）
+    updOpen: false,        // 線上更新浮層是否打開（打開時獨佔方向鍵與 OK）
+    // v2.0 天文與環境資料：日出日落／月出月落／能見度／閃電／特別天氣提示
+    almanac: { date: '', sun: null, moon: null, vis: null, lightning: null, swt: null }
   };
 
   /* =========================================================
@@ -1261,6 +1314,188 @@
   }
 
   /* =========================================================
+     今日天文（v2.0）
+     資料源全部係天文台「氣候與天氣資料」公開接口 opendata.php：
+       SRS  日出／日中／日落        MRS  月出／月中／月落
+       LTMV 最新 10 分鐘平均能見度  LHL  雲對地／雲間閃電次數
+     另加 swt（特別天氣提示）。全部獨立抓，任何一個失敗都只係嗰一格空白，
+     唔會影響即時天氣同預報（即時天氣才是主畫面）。
+     ========================================================= */
+  function oUrl(type, extra) {
+    return OAPI + '?dataType=' + type + '&rformat=json&lang=tc' + (extra || '');
+  }
+
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // 今日日期字串（YYYY-MM-DD）。刻意唔叫 todayStr：renderDays 內部有個同名局部變數
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  // {fields:[...], data:[[...],[...]]} → 找今天那一行（唔靠欄名，因為 LTMV 的欄名帶 BOM）
+  function rowOfDay(tbl, dateStr) {
+    if (!tbl || Object.prototype.toString.call(tbl.data) !== '[object Array]') return null;
+    for (var i = 0; i < tbl.data.length; i++) {
+      var r = tbl.data[i];
+      if (r && String(r[0]) === dateStr) return r;
+    }
+    return null;
+  }
+
+  function toMin(s) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '').replace(/\s/g, ''));
+    if (!m) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+
+  // 天文台氣候接口的時間戳係 202612290130（YYYYMMDDHHMM），直接顯示會一舊數字
+  function obsTime(s) {
+    s = String(s === undefined || s === null ? '' : s);
+    if (s.length === 12) return s.substring(8, 10) + ':' + s.substring(10, 12);
+    return s;
+  }
+
+  function applySRS(d) {
+    var row = rowOfDay(d, todayKey());
+    if (!row) { state.almanac.sun = null; return; }
+    state.almanac.sun = { date: row[0], rise: row[1] || '', tran: row[2] || '', set: row[3] || '' };
+  }
+
+  function applyMRS(d) {
+    var row = rowOfDay(d, todayKey());
+    if (!row) { state.almanac.moon = null; return; }
+    state.almanac.moon = { date: row[0], rise: row[1] || '', tran: row[2] || '', set: row[3] || '' };
+  }
+
+  function applyLTMV(d) {
+    var rows = (d && Object.prototype.toString.call(d.data) === '[object Array]') ? d.data : [];
+    var out = [], i;
+    for (i = 0; i < rows.length; i++) {
+      if (!rows[i] || rows[i].length < 3) continue;
+      out.push({ time: String(rows[i][0]), place: String(rows[i][1]), vis: String(rows[i][2]) });
+    }
+    state.almanac.vis = out;
+  }
+
+  function applyLHL(d) {
+    var rows = (d && Object.prototype.toString.call(d.data) === '[object Array]') ? d.data : [];
+    var cg = 0, cc = 0, cityCG = -1, cityCC = -1, area = {}, span = '', i, n, kind, where;
+    for (i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (!r || r.length < 4) continue;
+      if (!span) span = String(r[0]);
+      kind = String(r[1]);
+      where = String(r[2]);
+      n = Number(r[3]);
+      if (!isFinite(n)) n = 0;
+      // 「香港境內」係天文台自己嘅合计行，再加各區就會 double count
+      if (kind.indexOf('雲對地') >= 0) {
+        if (where === '香港境內') { cityCG = n; }
+        else { cg += n; area[where] = n; }
+      } else {
+        if (where === '香港境內') { cityCC = n; }
+        else { cc += n; }
+      }
+    }
+    if (cityCG >= 0) cg = cityCG;
+    if (cityCC >= 0) cc = cityCC;
+    state.almanac.lightning = { cg: cg, cc: cc, area: area, span: span };
+  }
+
+  function applySWT(d) {
+    var list = (d && Object.prototype.toString.call(d.swt) === '[object Array]') ? d.swt : [];
+    state.almanac.swt = list;
+  }
+
+  var AREA_ORDER = ['新界東', '新界西', '港島及九龍', '大嶼山'];
+
+  function renderAlmanac() {
+    if (!el.almanac) return;
+    var a = state.almanac;
+    var o = [];
+
+    /* 卡 1：日出 · 日落 */
+    var sun = a.sun, c1;
+    if (sun && (sun.rise || sun.set)) {
+      c1 = '<div class="al-t">日出 · 日落</div><div class="al-row">' +
+        '<div class="al-it"><div class="al-lab">日出</div><div class="al-v warm">' + esc(sun.rise || '—') + '</div></div>' +
+        '<div class="al-it"><div class="al-lab">日中</div><div class="al-v">' + esc(sun.tran || '—') + '</div></div>' +
+        '<div class="al-it"><div class="al-lab">日落</div><div class="al-v warm">' + esc(sun.set || '—') + '</div></div>' +
+        '</div>';
+      var rm = toMin(sun.rise), sm = toMin(sun.set);
+      if (rm !== null && sm !== null && sm > rm) {
+        var mins = sm - rm;
+        c1 += '<div class="al-note">日照 ' + Math.floor(mins / 60) + ' 小時 ' + pad(mins % 60) + ' 分　·　' + esc(sun.date) + '</div>';
+      }
+    } else {
+      c1 = '<div class="al-t">日出 · 日落</div><div class="al-empty">暫無資料（離線或未回應）</div>';
+    }
+    o.push('<div class="al-card">' + c1 + '</div>');
+
+    /* 卡 2：月出 · 月落 */
+    var moon = a.moon, c2;
+    if (moon && (moon.rise || moon.set)) {
+      c2 = '<div class="al-t">月出 · 月落</div><div class="al-row">' +
+        '<div class="al-it"><div class="al-lab">月出</div><div class="al-v cool">' + esc(moon.rise || '—') + '</div></div>' +
+        '<div class="al-it"><div class="al-lab">月中</div><div class="al-v">' + esc(moon.tran || '—') + '</div></div>' +
+        '<div class="al-it"><div class="al-lab">月落</div><div class="al-v cool">' + esc(moon.set || '—') + '</div></div>' +
+        '</div>' +
+        '<div class="al-note">' + (moon.rise ? '' : '今日月出在 0 時前（昨夜已升）　·　') + esc(moon.date) + '</div>';
+    } else {
+      c2 = '<div class="al-t">月出 · 月落</div><div class="al-empty">暫無資料（離線或未回應）</div>';
+    }
+    o.push('<div class="al-card">' + c2 + '</div>');
+
+    /* 卡 3：能見度 */
+    var vis = a.vis, c3;
+    if (vis && vis.length) {
+      c3 = '<div class="al-t">能見度 · 10 分鐘平均</div><div class="al-lines" style="display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap">';
+      for (var i = 0; i < vis.length; i++) {
+        c3 += '<span style="width:50%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
+          esc(vis[i].place) + ' <b>' + esc(vis[i].vis) + '</b></span>';
+      }
+      c3 += '</div><div class="al-note">' + esc(obsTime(vis[0].time)) + ' 觀測 · 香港天文台 4 個能見度站</div>';
+    } else {
+      c3 = '<div class="al-t">能見度 · 10 分鐘平均</div><div class="al-empty">暫無資料（離線或未回應）</div>';
+    }
+    o.push('<div class="al-card">' + c3 + '</div>');
+
+    /* 卡 4：閃電 · 特別天氣提示 */
+    var l = a.lightning, c4 = '<div class="al-t">閃電 · 特別天氣提示</div>';
+    if (l) {
+      if (l.cg > 0 || l.cc > 0) {
+        c4 += '<div class="al-lines">過去一小時　雲對地 <b>' + l.cg + '</b> 次　·　雲間 <b>' + l.cc + '</b> 次</div>';
+        var parts = [];
+        for (var k = 0; k < AREA_ORDER.length; k++) {
+          var an = AREA_ORDER[k];
+          if (l.area[an] > 0) parts.push(an + ' ' + l.area[an]);
+        }
+        if (parts.length) c4 += '<div class="al-lines dim">' + esc(parts.join('　·　')) + '</div>';
+      } else {
+        c4 += '<div class="al-lines dim">過去一小時香港境內無閃電記錄</div>';
+      }
+    } else {
+      c4 += '<div class="al-lines dim">閃電資料未回應</div>';
+    }
+    var swt = a.swt, hasSwt = false;
+    if (swt && swt.length) {
+      for (var s = 0; s < swt.length && s < 2; s++) {
+        var txt = swt[s].desc || swt[s].description || '';
+        if (txt) { c4 += '<div class="al-swt">⚠ ' + esc(txt) + '</div>'; hasSwt = true; }
+      }
+    }
+    if (!hasSwt) c4 += '<div class="al-lines dim">暫無特別天氣提示</div>';
+    o.push('<div class="al-card">' + c4 + '</div>');
+
+    el.almanac.innerHTML = '<div class="al-grid">' + o.join('') + '</div>';
+  }
+
+  /* =========================================================
      分區條
      ========================================================= */
   var stripSig = '';
@@ -1473,8 +1708,28 @@
      - v1.7 那種「啟動 6 秒後自動彈浮層」已取消：唔會突然蓋住天氣，由用戶自己入來按
      - 四行：檢查更新 / 重新整理資料 / 地區 / 關閉
      ========================================================= */
-  var SET_COUNT = 4;
+  var SET_COUNT = 5;
   var setChecking = false;      // 正在向 GitHub 查詢（顯示「查詢中」）
+
+  /* 自動輪播（Kiosk）：掛牆長期顯示用，每 20 秒換一個視圖。
+     設定面板／地區面板／更新浮層開着時暫停，否則用戶正在揀嘢畫面會自己跳走。 */
+  var KIOSK_MS = 20 * 1000;
+  var KIOSK_KEY = 'hko_tv_kiosk';
+  var kiosk = { on: false, t: null };
+
+  function kioskSave() {
+    try { lsSet(KIOSK_KEY, kiosk.on ? '1' : '0'); } catch (e) { /* storage 關閉 */ }
+  }
+
+  function kioskApply() {
+    if (kiosk.t) { clearInterval(kiosk.t); kiosk.t = null; }
+    if (!kiosk.on) return;
+    kiosk.t = setInterval(function () {
+      if (state.pickerOpen || state.settingsOpen || state.updOpen) return;
+      if (document.hidden) return;
+      toggleDays();
+    }, KIOSK_MS);
+  }
 
   function setItems() {
     var has = updAvailable();
@@ -1504,7 +1759,15 @@
       : ('自動定位' + (geoCache && geoCache.station ? ' · ' + geoCache.station : ''));
     list.push({ i: 2, ic: '\u25C9', tt: '地區', st: where + '　·　按 OK 選擇其他觀測站', cls: '' });
 
-    list.push({ i: 3, ic: '\u2715', tt: '關閉', st: '返回天氣主畫面', cls: '' });
+    list.push({
+      i: 3, ic: '\u21C4', tt: '自動輪播',
+      st: kiosk.on
+        ? '開　·　每 ' + Math.round(KIOSK_MS / 1000) + ' 秒自動切換 預報／走勢／天文（掛牆睇用）'
+        : '關　·　按 OK 開始自動輪播（每 ' + Math.round(KIOSK_MS / 1000) + ' 秒換一個視圖，掛牆睇用）',
+      cls: kiosk.on ? 'auto' : ''
+    });
+
+    list.push({ i: 4, ic: '\u2715', tt: '關閉', st: '返回天氣主畫面', cls: '' });
     return list;
   }
 
@@ -1576,6 +1839,13 @@
     }
     if (i === 1) { closeSettings(); load(); return; }
     if (i === 2) { closeSettings(); openPicker(); return; }
+    if (i === 3) {
+      kiosk.on = !kiosk.on;
+      kioskSave();
+      kioskApply();
+      renderSettings();     // 面板保持開着，用戶即時睇到「開／關」同新副標
+      return;
+    }
     closeSettings();
   }
 
@@ -1813,9 +2083,10 @@
   var daysSig = '';
 
   function renderDays() {
+    // dayCount = -1 代表「今日天文」，唔關日數卡片事，直接走
+    if (state.dayCount === -1) return;
     // dayCount = 0 代表「九日溫度走勢」視圖
-    if (state.dayCount === 0) {
-      if (document.body.classList) document.body.classList.add('view-chart');
+    if (state.dayCount === 0) {      if (document.body.classList) document.body.classList.add('view-chart');
       el.fcTitle.textContent = '九日溫度走勢';
       renderChart();
       return;
@@ -1904,6 +2175,8 @@
     var txt = '預報 5 天', cls = 'vtag', hd = '切換視圖';
     if (state.dayCount === 0) {
       txt = '溫度走勢'; cls = 'vtag chart'; hd = '返回預報';
+    } else if (state.dayCount === -1) {
+      txt = '今日天文'; cls = 'vtag chart'; hd = '返回預報';
     } else if (state.dayCount !== 5) {
       txt = '預報 ' + state.dayCount + ' 天';
     }
@@ -1915,10 +2188,18 @@
   }
 
   function renderView() {
+    var al = state.dayCount === -1;
+    if (al) document.body.classList.add('view-almanac');
+    else document.body.classList.remove('view-almanac');
+
     if (state.dayCount === 0) {
       document.body.classList.add('view-chart');
       el.fcTitle.textContent = '九日溫度走勢';   // 由 9 天轉入圖表時，renderDays 唔會再跑，要在此設標題
       renderChart();
+    } else if (al) {
+      document.body.classList.remove('view-chart');
+      el.fcTitle.textContent = '今日天文 · 日出日落 · 能見度';
+      renderAlmanac();
     } else {
       document.body.classList.remove('view-chart');
       renderDays();
@@ -1931,8 +2212,11 @@
   }
 
   function toggleDays() {
-    // 三檔循環：5 天 → 9 天 → 溫度走勢 → 5 天
-    state.dayCount = (state.dayCount === 5) ? 9 : ((state.dayCount === 9) ? 0 : 5);
+    // 四檔循環：5 天 → 9 天 → 溫度走勢 → 今日天文 → 5 天
+    if (state.dayCount === 5) state.dayCount = 9;
+    else if (state.dayCount === 9) state.dayCount = 0;
+    else if (state.dayCount === 0) state.dayCount = -1;
+    else state.dayCount = 5;
     renderView();
   }
 
@@ -2283,13 +2567,23 @@
     state.busy = true;
     el.upd.textContent = '更新中…';
 
+    // SRS / MRS 一次回整月表，必須帶當月參數，跨月會自己換
+    var nD = new Date();
+    var ym = '&year=' + nD.getFullYear() + '&month=' + (nD.getMonth() + 1);
+
     settleAll([
       xhrJson(weatherUrl('rhrread'), 9000),
       xhrJson(weatherUrl('flw'), 9000),
       xhrJson(weatherUrl('fnd'), 9000),
       xhrJson(weatherUrl('warnsum'), 9000),
       xhrJson(weatherUrl('warningInfo'), 9000),
-      xhrJson(AQHI_URL, 9000)
+      xhrJson(AQHI_URL, 9000),
+      // v2.0 天文與環境：日出日落、月出月落（整月表，取今日那行）、能見度、閃電、特別天氣提示
+      xhrJson(oUrl('SRS', ym), 9000),
+      xhrJson(oUrl('MRS', ym), 9000),
+      xhrJson(oUrl('LTMV'), 9000),
+      xhrJson(oUrl('LHL'), 9000),
+      xhrJson(weatherUrl('swt'), 9000)
     ]).then(function (res) {
       // 關鍵：整段包 try/finally。任何一次渲染異常若把 state.busy 卡成 true，
       // 之後所有 load() 都會在開頭 return，畫面就永遠不再更新（只能重開 App）。
@@ -2302,6 +2596,13 @@
         if (res[3].ok) { applyWarnsum(res[3].value); }
         if (res[4].ok) { applyWarnInfo(res[4].value); }
         if (res[5].ok) { applyAqhi(res[5].value); }
+        if (res[6].ok) { applySRS(res[6].value); }
+        if (res[7].ok) { applyMRS(res[7].value); }
+        if (res[8].ok) { applyLTMV(res[8].value); }
+        if (res[9].ok) { applyLHL(res[9].value); }
+        if (res[10].ok) { applySWT(res[10].value); }
+        // 天文頁正開着時即時重畫，否則等下次切過去才畫
+        if (state.dayCount === -1) renderAlmanac();
 
         if (ok === 0) {
           state.retry = Math.min(state.retry + 1, 5);
@@ -2479,6 +2780,8 @@
   if (el.verTag) el.verTag.textContent = 'v' + VER;
   readPref();
   readGeoCache();
+  // 自動輪播設定
+  if (lsGet(KIOSK_KEY) === '1') { kiosk.on = true; kioskApply(); }
   tickClock();
   updateFooter();
   restoreCache();
