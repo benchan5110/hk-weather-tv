@@ -1,5 +1,7 @@
 # HK Weather TV
 
+[![no-java-guard](https://github.com/benchan5110/hk-weather-tv/actions/workflows/no-java.yml/badge.svg)](https://github.com/benchan5110/hk-weather-tv/actions/workflows/no-java.yml)
+
 香港天文台電視天氣 —— 給 Android TV / 電視盒子的大屏天氣板。
 
 單檔 HTML + 極簡 WebView 外殼，最低跑到 Android 5.0，全部界面只用遙控器方向鍵操作，不需要滑鼠、不需要觸控。
@@ -111,6 +113,8 @@ docs/                                          截圖
 - **要碰系統層**（新按鍵、開機自啟、網路狀態回調、多視窗） → 加在 `MainActivity.kt`
 
 兩邊都不新增 Java。
+
+這條規矩不是靠自覺守：`.github/workflows/no-java.yml` 會在每次 push / PR 時檢查，倉庫一旦出現任何 `.java` 檔，或建置腳本出現 `javac`，CI 直接紅燈。上面那個 badge 就是它的狀態。
 
 ## 自己編譯
 
