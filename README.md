@@ -4,6 +4,15 @@
 
 單檔 HTML + 極簡 WebView 外殼，最低跑到 Android 5.0，全部界面只用遙控器方向鍵操作，不需要滑鼠、不需要觸控。
 
+## 下載
+
+**[HKWeatherTV-v1.4.apk](https://github.com/benchan5110/hk-weather-tv/releases/latest)** — 651,954 bytes，普通側載安裝，不需要 ADB、不需要 root、不需要開發者選項。
+
+- SHA-256：`DC46AE1A2850B69095FC4849DCFF684C9D037EFA109EC0EDBFB8DCE74DED4174`
+- 簽名憑證 SHA-256：`FAD054BEEF0D6F55993F6F29202E2839AB0C47A488A92665619E85425AA5F71F`
+
+想自己改界面就不用裝這個 APK，直接改 `web/index.html` 再按下節編譯。
+
 ## 為什麼做這個
 
 電視上的天氣 App 大多是手機版直接搬過去：字太細、按鈕太細、要用遙控器去點一個 20px 的目標，舊機的 WebView 又常常跑不動現代寫法。
