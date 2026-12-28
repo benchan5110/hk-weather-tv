@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
+import android.webkit.WebResourceRequest
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -81,6 +82,14 @@ class MainActivity : Activity() {
         private const val BASE = "http://localhost/"
         private const val KEY_DL = "dl_id"
         private const val KEY_DL_DONE = "dl_done"
+
+        /**
+         * 反向代理白名單：只有這幾個前綴會被原生側代取。
+         * 逐小時預報（OCF 格點）沒有 CORS 標頭，所以要靠這裡繞。
+         */
+        private val PROXY_PREFIXES = arrayOf(
+            "https://maps.weather.gov.hk/ocf/dat/"
+        )
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
@@ -141,6 +150,8 @@ class MainActivity : Activity() {
 
             /** 把 http://localhost/xxx 直接讀 assets/xxx，唔會真去連網 */
             override fun shouldInterceptRequest(view: WebView, url: String): WebResourceResponse? {
+                val proxied = proxyIfNeeded(url)
+                if (proxied != null) return proxied
                 if (!url.startsWith(BASE)) return null
                 var path = url.substring(BASE.length)
                 val q = path.indexOf('?')
@@ -154,6 +165,18 @@ class MainActivity : Activity() {
                 } catch (e: Exception) {
                     null
                 }
+            }
+
+            /** API 21+ 走這條重載；兩條都要覆蓋，否則新 WebView 只認這個 */
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? {
+                val plain = request.url.toString()
+                val proxied = proxyIfNeeded(plain)
+                if (proxied != null) return proxied
+                if (!request.isForMainFrame) return null
+                return shouldInterceptRequest(view, plain)
             }
 
             /**
@@ -196,6 +219,56 @@ class MainActivity : Activity() {
         p.endsWith(".png") -> "image/png"
         p.endsWith(".json") -> "application/json"
         else -> "application/octet-stream"
+    }
+
+    /**
+     * 白名單反向代理（v2.1）。
+     *
+     * 天文台的逐小時預報（OCF 格點）放在 maps.weather.gov.hk/ocf/dat/，
+     * 該主機回 200 但**冇 Access-Control-Allow-Origin** 標頭，
+     * 而頁面 origin 係 http://localhost/，所以 WebView 會直接把 XHR 當跨域攔死。
+     *
+     * 這裡在原生側代取一次，再把同樣的 JSON 交給頁面；
+     * 頁面照舊寫 XHR，一行 ES5 都不用改，也不用加任何權限。
+     *
+     * 只認死白名單前綴，不接受任意網址，所以不存在被頁面拿來當萬能代理的風險。
+     * 失敗（離線／超時／非 200）一律回 null，交還 WebView 自己處理，
+     * 頁面那側本來就有降級路徑。
+     */
+    private fun proxyIfNeeded(url: String): WebResourceResponse? {
+        var hit = false
+        for (p in PROXY_PREFIXES) {
+            if (url.startsWith(p)) { hit = true; break }
+        }
+        if (!hit) return null
+
+        var conn: java.net.HttpURLConnection? = null
+        return try {
+            conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection)
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            conn.requestMethod = "GET"
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("User-Agent", "HKWeatherTV-TV/Android")
+            conn.setRequestProperty("Accept", "application/json,*/*")
+
+            val code = conn.responseCode
+            if (code != 200) {
+                null
+            } else {
+                // 一定要整段讀完：唔讀完就 disconnect 會令連線池卡住下一個請求
+                val bytes = conn.inputStream.readBytes()
+                WebResourceResponse(
+                    "application/json",
+                    "utf-8",
+                    java.io.ByteArrayInputStream(bytes)
+                )
+            }
+        } catch (e: Exception) {
+            null
+        } finally {
+            try { conn?.disconnect() } catch (e: Exception) { /* 已斷 */ }
+        }
     }
 
     /** 把按鍵指令送給頁面的 window.__tv() */

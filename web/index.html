@@ -226,6 +226,76 @@
   .al-swt{font-size:1.06rem;color:#ffcf8f;line-height:1.42;margin-top:.7vh;
           display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
+  /* ---------- 逐小時預報（UP/DOWN 第五檔，v2.1） ----------
+     天文台 OCF 格點：24 個時段排成 8 列 × 3 行，一屏排完。
+     TV 上唔用橫向捲動（遙控器捲唔到），所以硬排成格。
+     顏色按溫度插值（凍→藍、暖→橙），遠睇一眼見到幾點最凍。 */
+  #hourly{display:none;height:40vh;min-height:26vh;width:100%;min-width:0;
+          -webkit-flex:1 1 auto;flex:1 1 auto}
+  body.view-hourly .days{display:none}
+  body.view-hourly #hourly{display:block}
+  body.wd #hourly{height:31vh}
+
+  .hr-top{display:-webkit-box;display:-webkit-flex;display:flex;
+          -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+          height:3.6vh;font-size:1.16rem;color:#8ba1bd;
+          white-space:nowrap;overflow:hidden}
+  .hr-top b{color:#fff;font-weight:700}
+  .hr-top img{width:2rem;height:2rem;margin-right:.5vw}
+  .hr-top .src{color:#6f86a4;margin-left:auto;font-size:1.02rem}
+
+  .hr-grid{display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-flex-wrap:wrap;flex-wrap:wrap;
+           margin-top:.4vh;height:calc(100% - 3.6vh)}
+  .hr-cell{width:calc(12.5% - .32vw);margin-right:.32vw;margin-bottom:.55vh;
+           height:calc(33.333% - .55vh);
+           border-radius:.75rem;border:.1rem solid rgba(255,255,255,.1);
+           background:rgba(255,255,255,.045);
+           display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-flex-direction:column;flex-direction:column;
+           -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+           -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;
+           overflow:hidden}
+  .hr-t{font-size:1.16rem;color:#a9bcd6;white-space:nowrap;letter-spacing:.02em}
+  .hr-v{font-size:2.06rem;font-weight:800;color:#fff;line-height:1.1;margin-top:.2vh;
+        white-space:nowrap}
+  .hr-m{font-size:.98rem;color:#8ba1bd;white-space:nowrap;margin-top:.3vh}
+  .hr-none{font-size:1.22rem;color:#7f96b5;width:100%;padding:2vh 0}
+
+  /* 主頁「今日 13°–22°」：大字溫度旁的一行，補返日預報的高低溫對照 */
+  .t-range{font-size:1.42rem;color:#8ba1bd;margin-left:1.1vw;
+           -webkit-align-self:flex-end;align-self:flex-end;
+           padding-bottom:1.6vh;white-space:nowrap;letter-spacing:.02em}
+  .t-range b{color:#dbe7f7;font-weight:700}
+  .t-range i{color:#6f86a4;font-style:normal;font-size:.86em;margin-left:.4vw}
+
+  /* ---------- 資料狀態（v2.1，設定第六行） ----------
+     電視上出事只會見到「--」，睇唔到邊支接口死。
+     六支核心 + 六支附加，逐支列成敗同最後時間。 */
+  #statMask{display:none;position:fixed;top:0;right:0;bottom:0;left:0;z-index:92;
+            background:rgba(4,8,14,.86);
+            -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+            -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}
+  #statMask.on{display:-webkit-box;display:flex}
+  .stat-box{width:54vw;max-height:78vh;background:#0c1524;
+            border:.16rem solid rgba(255,255,255,.16);border-radius:1.2rem;
+            padding:2.6vh 2.2vw;overflow:hidden}
+  .stat-h{font-size:1.66rem;font-weight:700;color:#fff}
+  .stat-sub{font-size:1.04rem;color:#7f96b5;margin-top:.5vh}
+  .stat-list{margin-top:1.2vh}
+  .st-row{display:-webkit-box;display:-webkit-flex;display:flex;
+          -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+          font-size:1.14rem;color:#c9d7e8;padding:.62vh 0;
+          border-top:.08rem solid rgba(255,255,255,.07)}
+  .st-row .nm{-webkit-flex:1 1 auto;flex:1 1 auto;min-width:0;
+              white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st-row .vl{width:7.5vw;text-align:right;font-weight:700;white-space:nowrap}
+  .st-row .vl.ok{color:#30d158}
+  .st-row .vl.ng{color:#ff6b6b}
+  .st-row .vl.na{color:#7f96b5}
+  .st-row .tm{width:8.5vw;text-align:right;color:#6f86a4;font-size:1rem;white-space:nowrap}
+  .stat-foot{margin-top:1.5vh;font-size:1.02rem;color:#6f86a4}
+
   /* ---------- 分區條 ---------- */
   .strip-wrap{-webkit-flex:0 0 auto;flex:0 0 auto;position:relative;overflow:hidden;
     margin-top:1.5vh;
@@ -461,7 +531,7 @@
   <main>
     <section class="now">
       <div class="temp-row">
-        <div class="temp"><span id="temp">--</span><span class="u">&deg;C</span><span class="trend" id="trend"></span></div>
+        <div class="temp"><span id="temp">--</span><span class="u">&deg;C</span><span class="trend" id="trend"></span><span class="t-range" id="tRange"></span></div>
         <img id="curIcon" alt="">
       </div>
       <div class="metrics">
@@ -485,6 +555,10 @@
       <div class="days" id="days" data-n="5"></div>
       <div id="chart"></div>
       <div id="almanac"></div>
+      <div id="hourly">
+        <div class="hr-top" id="hrTop"></div>
+        <div class="hr-grid" id="hrGrid"></div>
+      </div>
     </section>
   </main>
 
@@ -549,6 +623,16 @@
 
 <div id="err"></div>
 
+<!-- 資料狀態（設定第六行）：逐支接口列出成功／失敗與最後時間 -->
+<div id="statMask">
+  <div class="stat-box">
+    <div class="stat-h">資料狀態</div>
+    <div class="stat-sub" id="statSub">各路數據源最近一次結果</div>
+    <div class="stat-list" id="statList"></div>
+    <div class="stat-foot"><b>BACK</b> 或 <b>OK</b> 關閉　·　失敗的項目會自動在下次更新重試</div>
+  </div>
+</div>
+
 <script>
 (function () {
   'use strict';
@@ -573,7 +657,7 @@
   var OAPI = 'https://data.weather.gov.hk/weatherAPI/opendata/opendata.php';
   var ICON_BASE = 'https://www.hko.gov.hk/images/HKOWxIconOutline/pic';
   var CACHE_KEY = 'hko_tv_v4';             // v1.5 起升 key：舊快取冇 rain / dataTime 欄位
-  var VER = '2.0';                          // 介面版本，footer 由呢個值顯示（單一來源）
+  var VER = '2.1';                          // 介面版本，footer 由呢個值顯示（單一來源）
   var PREF_KEY = 'hko_tv_pref';
   var GEO_KEY = 'hko_tv_geo';
   var GEO_TTL = 12 * 3600 * 1000;          // IP 定位結果快取 12 小時
@@ -646,6 +730,13 @@
     days: document.getElementById('days'),
     chart: document.getElementById('chart'),
     almanac: document.getElementById('almanac'),
+    hourly: document.getElementById('hourly'),
+    hrTop: document.getElementById('hrTop'),
+    hrGrid: document.getElementById('hrGrid'),
+    tRange: document.getElementById('tRange'),
+    statMask: document.getElementById('statMask'),
+    statList: document.getElementById('statList'),
+    statSub: document.getElementById('statSub'),
     fcTitle: document.getElementById('fcTitle'),
     strip: document.getElementById('strip'),
     stripWrap: document.getElementById('stripWrap'),
@@ -678,7 +769,14 @@
     setIdx: 0,
     updOpen: false,        // 線上更新浮層是否打開（打開時獨佔方向鍵與 OK）
     // v2.0 天文與環境資料：日出日落／月出月落／能見度／閃電／特別天氣提示
-    almanac: { date: '', sun: null, moon: null, vis: null, lightning: null, swt: null }
+    almanac: { date: '', sun: null, moon: null, vis: null, lightning: null, swt: null },
+    // v2.1 逐小時（OCF 格點）與資料狀態
+    hourly: null,          // 未來 24 個鐘頭的 OCF 記錄
+    hourMeta: null,        // { grid, area, pop, icon, model }
+    ocfGrid: '',           // 已拉取的格點，換站有變才重拉
+    ocfBusy: '',           // 正在拉的格點，避免同一格重複發請求
+    stat: {},              // { 接口 key: { ok, at } }
+    statOpen: false        // 資料狀態浮層是否打開
   };
 
   /* =========================================================
@@ -1563,6 +1661,8 @@
     renderAqhi();   // AQHI 跟住當前選中嘅區走
     renderRain();   // 雨量跟住所屬分區
     renderTrend();  // 溫度升降只喺同一個站之間比較
+    // 逐小時：換站可能換到另一個 OCF 格點（市區多站同格，那就直接重用）
+    ensureOcf(false);
   }
 
   function indexOfPlace(name) {
@@ -1688,7 +1788,7 @@
     try {
       if (window.AndroidTV && window.AndroidTV.setPicker) {
         // 地區面板、設定面板與更新浮層都係「模態」：任何一個開住，BACK 都唔應該退出 App
-        window.AndroidTV.setPicker((state.pickerOpen || state.updOpen || state.settingsOpen) ? 1 : 0);
+        window.AndroidTV.setPicker((state.pickerOpen || state.updOpen || state.settingsOpen || state.statOpen) ? 1 : 0);
       }
     } catch (err) { /* 非 APK 環境，忽略 */ }
   }
@@ -1708,7 +1808,7 @@
      - v1.7 那種「啟動 6 秒後自動彈浮層」已取消：唔會突然蓋住天氣，由用戶自己入來按
      - 四行：檢查更新 / 重新整理資料 / 地區 / 關閉
      ========================================================= */
-  var SET_COUNT = 5;
+  var SET_COUNT = 6;
   var setChecking = false;      // 正在向 GitHub 查詢（顯示「查詢中」）
 
   /* 自動輪播（Kiosk）：掛牆長期顯示用，每 20 秒換一個視圖。
@@ -1725,7 +1825,7 @@
     if (kiosk.t) { clearInterval(kiosk.t); kiosk.t = null; }
     if (!kiosk.on) return;
     kiosk.t = setInterval(function () {
-      if (state.pickerOpen || state.settingsOpen || state.updOpen) return;
+      if (state.pickerOpen || state.settingsOpen || state.updOpen || state.statOpen) return;
       if (document.hidden) return;
       toggleDays();
     }, KIOSK_MS);
@@ -1762,12 +1862,23 @@
     list.push({
       i: 3, ic: '\u21C4', tt: '自動輪播',
       st: kiosk.on
-        ? '開　·　每 ' + Math.round(KIOSK_MS / 1000) + ' 秒自動切換 預報／走勢／天文（掛牆睇用）'
+        ? '開　·　每 ' + Math.round(KIOSK_MS / 1000) + ' 秒自動切換 預報／走勢／天文／逐小時（掛牆睇用）'
         : '關　·　按 OK 開始自動輪播（每 ' + Math.round(KIOSK_MS / 1000) + ' 秒換一個視圖，掛牆睇用）',
       cls: kiosk.on ? 'auto' : ''
     });
 
-    list.push({ i: 4, ic: '\u2715', tt: '關閉', st: '返回天氣主畫面', cls: '' });
+    var okN = 0, key, kk;
+    for (kk = 0; kk < STAT_DEFS.length; kk++) {
+      key = STAT_DEFS[kk].k;
+      if (state.stat[key] && state.stat[key].ok) okN++;
+    }
+    list.push({
+      i: 4, ic: '\u2261', tt: '資料狀態',
+      st: okN + ' / ' + STAT_DEFS.length + ' 路正常　·　按 OK 逐支查看哪一支失敗',
+      cls: ''
+    });
+
+    list.push({ i: 5, ic: '\u2715', tt: '關閉', st: '返回天氣主畫面', cls: '' });
     return list;
   }
 
@@ -1844,6 +1955,11 @@
       kioskSave();
       kioskApply();
       renderSettings();     // 面板保持開着，用戶即時睇到「開／關」同新副標
+      return;
+    }
+    if (i === 4) {
+      closeSettings();
+      openStat();
       return;
     }
     closeSettings();
@@ -2083,8 +2199,8 @@
   var daysSig = '';
 
   function renderDays() {
-    // dayCount = -1 代表「今日天文」，唔關日數卡片事，直接走
-    if (state.dayCount === -1) return;
+    // dayCount = -1「今日天文」、-2「逐小時」都唔關日數卡片事，直接走
+    if (state.dayCount < 0) return;
     // dayCount = 0 代表「九日溫度走勢」視圖
     if (state.dayCount === 0) {      if (document.body.classList) document.body.classList.add('view-chart');
       el.fcTitle.textContent = '九日溫度走勢';
@@ -2173,10 +2289,14 @@
      所以唔止提示按鍵，仲要一直顯示當前視圖，走勢圖時提示句同時變「返回預報」 */
   function updateViewTag() {
     var txt = '預報 5 天', cls = 'vtag', hd = '切換視圖';
+    // 五檔循環（5→9→走勢→天文→逐小時→5），所以「返回預報」唔再靠 ▲▼，
+    // 統一寫明 BACK 一鍵回主畫面，免用戶在四檔之間盲按。
     if (state.dayCount === 0) {
-      txt = '溫度走勢'; cls = 'vtag chart'; hd = '返回預報';
+      txt = '溫度走勢'; cls = 'vtag chart'; hd = '切換視圖（BACK 回 5 天）';
     } else if (state.dayCount === -1) {
-      txt = '今日天文'; cls = 'vtag chart'; hd = '返回預報';
+      txt = '今日天文'; cls = 'vtag chart'; hd = '切換視圖（BACK 回 5 天）';
+    } else if (state.dayCount === -2) {
+      txt = '逐小時'; cls = 'vtag chart'; hd = '切換視圖（BACK 回 5 天）';
     } else if (state.dayCount !== 5) {
       txt = '預報 ' + state.dayCount + ' 天';
     }
@@ -2189,10 +2309,14 @@
 
   function renderView() {
     var al = state.dayCount === -1;
+    var hr = state.dayCount === -2;
     if (al) document.body.classList.add('view-almanac');
     else document.body.classList.remove('view-almanac');
+    if (hr) document.body.classList.add('view-hourly');
+    else document.body.classList.remove('view-hourly');
 
     if (state.dayCount === 0) {
+      document.body.classList.remove('view-chart');
       document.body.classList.add('view-chart');
       el.fcTitle.textContent = '九日溫度走勢';   // 由 9 天轉入圖表時，renderDays 唔會再跑，要在此設標題
       renderChart();
@@ -2200,6 +2324,11 @@
       document.body.classList.remove('view-chart');
       el.fcTitle.textContent = '今日天文 · 日出日落 · 能見度';
       renderAlmanac();
+    } else if (hr) {
+      document.body.classList.remove('view-chart');
+      el.fcTitle.textContent = '逐小時預報 · 未來 24 小時';
+      renderHourly();
+      ensureOcf(false);      // 未有資料／換了站才會真的發請求
     } else {
       document.body.classList.remove('view-chart');
       renderDays();
@@ -2212,12 +2341,306 @@
   }
 
   function toggleDays() {
-    // 四檔循環：5 天 → 9 天 → 溫度走勢 → 今日天文 → 5 天
+    // 五檔循環：5 天 → 9 天 → 溫度走勢 → 今日天文 → 逐小時 → 5 天
     if (state.dayCount === 5) state.dayCount = 9;
     else if (state.dayCount === 9) state.dayCount = 0;
     else if (state.dayCount === 0) state.dayCount = -1;
+    else if (state.dayCount === -1) state.dayCount = -2;
     else state.dayCount = 5;
     renderView();
+  }
+
+  /* =========================================================
+     逐小時預報（v2.1）：天文台 OCF 格點
+     ---------------------------------------------------------
+     端點：https://maps.weather.gov.hk/ocf/dat/G{1–240}.xml
+     每格 0.1° × 0.1°（約 11 公里），一次回 219 個鐘頭，
+     有溫度、相對濕度、風向（度）、風速（公里／小時），再加 9 日摘要
+     （天氣圖示號 + 降雨機會百分比）。
+
+     呢個主機回 200 但冇 Access-Control-Allow-Origin，
+     瀏覽器直連一定被擋，所以要靠 APK 殼的 shouldInterceptRequest
+     反向代理（只認 maps.weather.gov.hk/ocf/dat/ 這一個前綴）。
+     PC 瀏覽器直接開這個 HTML 會取不到，屬預期行為，會自動降級。
+     ========================================================= */
+  var OCF_BASE = 'https://maps.weather.gov.hk/ocf/dat/';
+  var OCF_N = 24;              // 只顯示未來 24 小時，219 個鐘頭排唔落一個電視屏
+
+  /* 27 個觀測站 → 所屬 OCF 格點（用站坐標算：row = 232 − round(lat×10)、
+     col = round(lon×10) − 1133、編號 = row×16 + col）。
+     格點解像度 0.1°，所以市區多站會落在同一格，屬正常。 */
+  var STATION_GRID = {
+    '香港公園': 'G153', '跑馬地': 'G153', '筲箕灣': 'G153', '黃竹坑': 'G169', '赤柱': 'G169',
+    '香港天文台': 'G153', '京士柏': 'G153', '九龍城': 'G153', '啟德跑道公園': 'G153',
+    '黃大仙': 'G153', '觀塘': 'G153', '深水埗': 'G153',
+    '沙田': 'G137', '大埔': 'G137', '大美督': 'G121', '西貢': 'G138', '將軍澳': 'G154',
+    '打鼓嶺': 'G121',
+    '荃灣可觀': 'G136', '荃灣城門谷': 'G136', '青衣': 'G152', '石崗': 'G136',
+    '元朗公園': 'G135', '流浮山': 'G119', '屯門': 'G135',
+    '長洲': 'G167', '赤鱲角': 'G150'
+  };
+
+  /* 格點 → 大致覆蓋範圍。唔寫「最近觀測站」而寫地理範圍，
+     因為格點係 11 公里方塊，寫成「就近：某某站」反而會誤導。 */
+  var GRID_AREA = {
+    'G119': '流浮山一帶', 'G121': '打鼓嶺一帶', 'G135': '屯門元朗一帶',
+    'G136': '石崗荃灣一帶', 'G137': '沙田大埔一帶', 'G138': '西貢一帶',
+    'G150': '赤鱲角一帶', 'G152': '青衣一帶', 'G153': '港島九龍一帶',
+    'G154': '將軍澳一帶', 'G167': '長洲一帶', 'G169': '港島南一帶'
+  };
+
+  /* 風向（度）→ 八方位中文 */
+  var DIR8 = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
+  function dirName(deg) {
+    if (deg === null || deg === undefined || deg === '') return '';
+    var d = Number(deg);
+    if (!isFinite(d)) return '';
+    d = ((d % 360) + 360) % 360;
+    return DIR8[Math.round(d / 45) % 8];
+  }
+
+  /* 溫度 → 格子底色：凍＝藍、暖＝橙，兩色線性插值 */
+  function tempBg(t, lo, hi) {
+    var r = (hi - lo) < 0.001 ? 0.5 : (t - lo) / (hi - lo);
+    if (!isFinite(r)) r = 0.5;
+    if (r < 0) r = 0;
+    if (r > 1) r = 1;
+    var rr = Math.round(100 + 155 * r);
+    var gg = Math.round(210 - 51 * r);
+    var bb = Math.round(255 - 148 * r);
+    return 'rgba(' + rr + ',' + gg + ',' + bb + ',' + (0.06 + 0.16 * r).toFixed(3) + ')';
+  }
+
+  function ocfUrl(grid) {
+    return OCF_BASE + grid + '.xml?v=' + Date.now();
+  }
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  /* 2026122823 → 23:00 */
+  function ocfLabel(s) {
+    s = String(s || '');
+    return s.length >= 10 ? s.substring(8, 10) + ':00' : '';
+  }
+
+  function applyOCF(d) {
+    var raw = d && d.HourlyWeatherForecast;
+    if (Object.prototype.toString.call(raw) !== '[object Array]' || !raw.length) {
+      state.hourly = null;
+      state.hourMeta = null;
+      return;
+    }
+    var now = new Date();
+    var stamp = '' + now.getFullYear() + pad2(now.getMonth() + 1) +
+      pad2(now.getDate()) + pad2(now.getHours());
+
+    var list = [], i, it, key;
+    for (i = 0; i < raw.length; i++) {
+      it = raw[i];
+      key = String((it && it.ForecastHour) || '');
+      if (key.length < 10) continue;
+      // YYYYMMDDHH 定長數字字串，可以直接比大小
+      if (key < stamp) continue;
+      list.push(it);
+      if (list.length >= OCF_N) break;
+    }
+    state.hourly = list;
+
+    var day0 = (d.DailyForecast && d.DailyForecast[0]) ? d.DailyForecast[0] : null;
+    var grid = String(d.StationCode || '');
+    state.hourMeta = {
+      grid: grid,
+      area: GRID_AREA[grid] || '',
+      pop: day0 ? String(day0.ForecastChanceOfRain || '') : '',
+      icon: day0 ? day0.ForecastDailyWeather : null,
+      model: d.ModelTime ? String(d.ModelTime) : ''
+    };
+  }
+
+  /* 主頁大字溫度旁：今日最低–最高（來自 fnd 第一日，零新請求） */
+  function renderTodayRange() {
+    if (!el.tRange) return;
+    var f = state.forecast && state.forecast[0];
+    if (!f) { el.tRange.textContent = ''; return; }
+    var mx = f.forecastMaxtemp ? Number(f.forecastMaxtemp.value) : NaN;
+    var mn = f.forecastMintemp ? Number(f.forecastMintemp.value) : NaN;
+    if (!isFinite(mx) && !isFinite(mn)) { el.tRange.textContent = ''; return; }
+    var a = isFinite(mn) ? fmtT(mn) + '°' : '--';
+    var b = isFinite(mx) ? fmtT(mx) + '°' : '--';
+    el.tRange.innerHTML = '今日 <b>' + a + '</b>–<b>' + b + '</b>';
+  }
+
+  function renderHourly() {
+    if (!el.hrGrid || !el.hrTop) return;
+
+    var meta = state.hourMeta;
+    var top = '';
+    if (meta) {
+      top += meta.icon !== null && meta.icon !== undefined && meta.icon !== ''
+        ? '<img src="' + ICON_BASE + meta.icon + '.png" alt="">' : '';
+      top += '<span>今日預報</span>';
+      if (meta.pop) top += '　·　<b>降雨機會 ' + esc(meta.pop) + '</b>';
+      var tail = [];
+      if (meta.grid) tail.push('格點 ' + esc(meta.grid));
+      if (meta.area) tail.push(esc(meta.area));
+      tail.push('每小時');
+      top += '<span class="src">' + tail.join('　·　') + '</span>';
+    }
+    el.hrTop.innerHTML = top;
+
+    var list = state.hourly;
+    if (!list || !list.length) {
+      el.hrGrid.innerHTML = '<div class="hr-none">暫無逐小時預報（格點資料未回應，主畫面不受影響）</div>';
+      return;
+    }
+
+    var i, t, v;
+    var temps = [];
+    for (i = 0; i < list.length; i++) {
+      v = Number(list[i].ForecastTemperature);
+      if (isFinite(v)) temps.push(v);
+    }
+    var lo = temps.length ? Math.min.apply(null, temps) : 0;
+    var hi = temps.length ? Math.max.apply(null, temps) : 1;
+
+    var frag = document.createDocumentFragment();
+    for (i = 0; i < list.length; i++) {
+      var it = list[i];
+      var cell = document.createElement('div');
+      cell.className = 'hr-cell';
+
+      var tv = Number(it.ForecastTemperature);
+      if (isFinite(tv)) cell.style.background = tempBg(tv, lo, hi);
+
+      var tt = document.createElement('div');
+      tt.className = 'hr-t';
+      tt.textContent = (i === 0 ? '現在 ' : '') + ocfLabel(it.ForecastHour);
+
+      var vv = document.createElement('div');
+      vv.className = 'hr-v';
+      vv.textContent = isFinite(tv) ? fmtT(tv) + '°' : '--';
+
+      var m1 = document.createElement('div');
+      m1.className = 'hr-m';
+      var rh = Number(it.ForecastRelativeHumidity);
+      m1.textContent = isFinite(rh) ? '濕 ' + Math.round(rh) + '%' : '';
+
+      var m2 = document.createElement('div');
+      m2.className = 'hr-m';
+      var ws = Number(it.ForecastWindSpeed);
+      var wd = dirName(it.ForecastWindDirection);
+      m2.textContent = (wd && isFinite(ws)) ? wd + ' ' + Math.round(ws) : '';
+
+      cell.appendChild(tt);
+      cell.appendChild(vv);
+      cell.appendChild(m1);
+      cell.appendChild(m2);
+      frag.appendChild(cell);
+    }
+    el.hrGrid.textContent = '';
+    el.hrGrid.appendChild(frag);
+  }
+
+  /* 換站才重拉：格點沒變（市區多站同格）就直接重畫，不浪費請求 */
+  function ensureOcf(force) {
+    var s = state.stations[state.idx];
+    var g = (s && STATION_GRID[s.place]) || 'G153';
+    if (!force && state.ocfGrid === g && state.hourly && state.hourly.length) {
+      if (state.dayCount === -2) renderHourly();
+      return;
+    }
+    if (state.ocfBusy === g) return;      // 同一格點正在拉，唔好重複打接口
+    state.ocfGrid = g;
+    state.ocfBusy = g;
+    xhrJson(ocfUrl(g), 8000).then(function (v) {
+      state.ocfBusy = '';
+      statNote('ocf', true);
+      applyOCF(v);
+      if (state.dayCount === -2) renderHourly();
+      refreshStatIfOpen();
+    }, function () {
+      state.ocfBusy = '';
+      statNote('ocf', false);
+      if (state.dayCount === -2) renderHourly();
+      refreshStatIfOpen();
+    });
+  }
+
+  /* =========================================================
+     資料狀態（v2.1，設定第六行）
+     電視上出事只見到「--」，睇唔到邊一支接口死；這裡逐支列出。
+     ========================================================= */
+  var STAT_DEFS = [
+    { k: 'rhrread', n: '即時天氣（27 站）' },
+    { k: 'flw', n: '天氣概況' },
+    { k: 'fnd', n: '九天預報' },
+    { k: 'warnsum', n: '警告摘要' },
+    { k: 'warninfo', n: '警告全文' },
+    { k: 'aqhi', n: '空氣質素（環保署）' },
+    { k: 'srs', n: '日出日落' },
+    { k: 'mrs', n: '月出月落' },
+    { k: 'ltmv', n: '能見度（4 站）' },
+    { k: 'lhl', n: '閃電次數' },
+    { k: 'swt', n: '特別天氣提示' },
+    { k: 'ocf', n: '逐小時預報（格點）' }
+  ];
+
+  function statNote(k, ok) {
+    state.stat[k] = { ok: !!ok, at: new Date() };
+  }
+
+  function hhmm(d) {
+    if (!d) return '';
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function renderStat() {
+    if (!el.statList) return;
+    el.statList.textContent = '';
+    var okN = 0, i;
+    for (i = 0; i < STAT_DEFS.length; i++) {
+      var d = STAT_DEFS[i];
+      var r = state.stat[d.k];
+      var row = document.createElement('div');
+      row.className = 'st-row';
+
+      var nm = document.createElement('div');
+      nm.className = 'nm';
+      nm.textContent = d.n;
+
+      var vl = document.createElement('div');
+      if (!r) { vl.className = 'vl na'; vl.textContent = '未查'; }
+      else if (r.ok) { vl.className = 'vl ok'; vl.textContent = '正常'; okN++; }
+      else { vl.className = 'vl ng'; vl.textContent = '失敗'; }
+
+      var tm = document.createElement('div');
+      tm.className = 'tm';
+      tm.textContent = r ? hhmm(r.at) : '';
+
+      row.appendChild(nm);
+      row.appendChild(vl);
+      row.appendChild(tm);
+      el.statList.appendChild(row);
+    }
+    if (el.statSub) {
+      el.statSub.textContent = '版本 v' + VER + '　·　' + okN + ' / ' + STAT_DEFS.length +
+        ' 路正常　·　逐小時那支要先換過畫格才會有結果';
+    }
+  }
+
+  function openStat() {
+    state.statOpen = true;
+    renderStat();
+    if (el.statMask) el.statMask.className = 'on';
+  }
+
+  function closeStat() {
+    state.statOpen = false;
+    if (el.statMask) el.statMask.className = '';
+  }
+
+  function refreshStatIfOpen() {
+    if (state.statOpen) renderStat();
   }
 
   /* =========================================================
@@ -2588,6 +3011,10 @@
       // 關鍵：整段包 try/finally。任何一次渲染異常若把 state.busy 卡成 true，
       // 之後所有 load() 都會在開頭 return，畫面就永遠不再更新（只能重開 App）。
       try {
+        // 先逐支記下成敗（資料狀態頁用），再處理內容
+        var SK = ['rhrread', 'flw', 'fnd', 'warnsum', 'warninfo', 'aqhi', 'srs', 'mrs', 'ltmv', 'lhl', 'swt'];
+        for (var si = 0; si < SK.length; si++) statNote(SK[si], res[si].ok);
+
         var ok = 0;
         if (res[0].ok) { ok++; applyCurrent(res[0].value); }
         if (res[1].ok) { ok++; applyFlw(res[1].value); }
@@ -2601,8 +3028,12 @@
         if (res[8].ok) { applyLTMV(res[8].value); }
         if (res[9].ok) { applyLHL(res[9].value); }
         if (res[10].ok) { applySWT(res[10].value); }
+        renderTodayRange();
+        // 逐小時：換月／換日要重算「未來 24 小時」的起點，所以每次更新都重拉
+        ensureOcf(true);
         // 天文頁正開着時即時重畫，否則等下次切過去才畫
         if (state.dayCount === -1) renderAlmanac();
+        refreshStatIfOpen();
 
         if (ok === 0) {
           state.retry = Math.min(state.retry + 1, 5);
@@ -2691,6 +3122,12 @@
       return;
     }
 
+    // 資料狀態浮層（設定第六行）：只認 OK / BACK，其餘按鍵吃掉，免誤觸切站
+    if (state.statOpen) {
+      if (cmd === 'OK' || cmd === 'BACK' || cmd === 'MENU') closeStat();
+      return;
+    }
+
     // 更新浮層在最上層，優先接管
     if (state.updOpen) {
       if (cmd === 'OK') { updConfirm(); return; }
@@ -2739,7 +3176,7 @@
     var k = keyName(e);
     if (!k) return;
     // 設定面板／地區面板／更新浮層未開，且已在 5 天模式時唔攔返回鍵，等系統正常退出 App
-    if (k === 'BACK' && !state.pickerOpen && !state.updOpen && !state.settingsOpen && state.dayCount === 5) return;
+    if (k === 'BACK' && !state.pickerOpen && !state.updOpen && !state.settingsOpen && !state.statOpen && state.dayCount === 5) return;
     // APK 殼內：MENU／上一頁／下一頁由 Kotlin 側轉發（WebView 會自己吞鍵），避免重複觸發
     if ((k === 'MENU' || k === 'PGUP' || k === 'PGDN') && window.AndroidTV) return;
     if (e.cancelable) e.preventDefault();
