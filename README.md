@@ -8,7 +8,7 @@
 
 ## 下載
 
-**[HKWeatherTV-v1.8.apk](https://github.com/benchan5110/hk-weather-tv/releases/latest)** — 660,146 bytes，普通側載安裝，不需要 ADB、不需要 root、不需要開發者選項。
+**[HKWeatherTV-v1.8-kotlin.apk](https://github.com/benchan5110/hk-weather-tv/releases/latest)** — 660,146 bytes，普通側載安裝，不需要 ADB、不需要 root、不需要開發者選項。
 
 - SHA-256：`6FFD7DEF6DE37DBB2135DBD46604BA75F590A23ED8B16C49E788EA247B909063`
 - 簽名憑證 SHA-256：`FAD054BEEF0D6F55993F6F29202E2839AB0C47A488A92665619E85425AA5F71F`
