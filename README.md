@@ -94,6 +94,24 @@ docs/                                          截圖
 
 改介面、加功能、改 API 全部只需要改 `web/index.html`；外殼寫好之後不用碰。
 
+## 代碼組織
+
+倉庫自第一個提交起就只有 Kotlin 外殼，沒有一個 `.java` 檔：
+
+| 位置 | 職責 |
+| --- | --- |
+| `web/index.html` | 界面、刷新排程、快取、IP 定位、按鍵語意 —— 全部業務邏輯 |
+| `android/.../MainActivity.kt` | 全屏、載入 asset、把遙控器按鍵轉成 `window.__tv()` 調用、BACK 分層轉發 |
+
+外殼能碰到的東西就三處：`WebSettings`、`addJavascriptInterface`、`onKeyDown`。所以它不需要用兩套語言寫，也不值得維護兩份要同步的按鍵邏輯。早期 v1.3 的 Java 版（`MainActivity.java`）只留在本地作回退參考，沒有進倉庫，也不會再跟隨功能更新。
+
+後續改動按這個分界放：
+
+- **改版面、加資料欄位、調互動** → 只改 `web/index.html`
+- **要碰系統層**（新按鍵、開機自啟、網路狀態回調、多視窗） → 加在 `MainActivity.kt`
+
+兩邊都不新增 Java。
+
 ## 自己編譯
 
 需要：
