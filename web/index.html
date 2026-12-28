@@ -257,9 +257,13 @@
            -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;
            overflow:hidden}
   .hr-t{font-size:1.16rem;color:#a9bcd6;white-space:nowrap;letter-spacing:.02em}
-  .hr-v{font-size:2.06rem;font-weight:800;color:#fff;line-height:1.1;margin-top:.2vh;
+  .hr-v{font-size:1.86rem;font-weight:800;color:#fff;line-height:1.05;margin-top:.2vh;
         white-space:nowrap}
-  .hr-m{font-size:.98rem;color:#8ba1bd;white-space:nowrap;margin-top:.3vh}
+  .hr-m{font-size:.88rem;color:#8ba1bd;white-space:nowrap;margin-top:.34vh;line-height:1.25}
+  /* v2.3：第三行（體感／雨%）由 Open-Meteo 補充，色再淡一級，同 OCF 主值分得開 */
+  .hr-m.hr-om{font-size:.84rem;color:#7c93b2}
+  .hr-m.hr-om b{color:#c8d8ee;font-weight:600}
+  .hr-m.na{display:none}
   .hr-none{font-size:1.22rem;color:#7f96b5;width:100%;padding:2vh 0}
 
   /* 主頁「今日 13°–22°」：大字溫度旁的一行，補返日預報的高低溫對照 */
@@ -657,7 +661,7 @@
   var OAPI = 'https://data.weather.gov.hk/weatherAPI/opendata/opendata.php';
   var ICON_BASE = 'https://www.hko.gov.hk/images/HKOWxIconOutline/pic';
   var CACHE_KEY = 'hko_tv_v4';             // v1.5 起升 key：舊快取冇 rain / dataTime 欄位
-  var VER = '2.2';                          // 介面版本，footer 由呢個值顯示（單一來源）
+  var VER = '2.3';                          // 介面版本，footer 由呢個值顯示（單一來源）
   var PREF_KEY = 'hko_tv_pref';
   var GEO_KEY = 'hko_tv_geo';
   var GEO_TTL = 12 * 3600 * 1000;          // IP 定位結果快取 12 小時
@@ -772,9 +776,12 @@
     almanac: { date: '', sun: null, moon: null, vis: null, lightning: null, swt: null },
     // v2.1 逐小時（OCF 格點）與資料狀態
     hourly: null,          // 未來 24 個鐘頭的 OCF 記錄
-    hourMeta: null,        // { grid, area, pop, icon, model }
+    hourMeta: null,        // { grid, area, pop, icon, model, lat, lon }
     ocfGrid: '',           // 已拉取的格點，換站有變才重拉
     ocfBusy: '',           // 正在拉的格點，避免同一格重複發請求
+    // v2.3 逐小時補充（Open-Meteo）：{ grid, map, at }
+    om: null,
+    omBusy: false,
     stat: {},              // { 接口 key: { ok, at } }
     statOpen: false        // 資料狀態浮層是否打開
   };
@@ -2366,6 +2373,21 @@
   var OCF_BASE = 'https://maps.weather.gov.hk/ocf/dat/';
   var OCF_N = 24;              // 只顯示未來 24 小時，219 個鐘頭排唔落一個電視屏
 
+  /* =========================================================
+     v2.3 逐小時補充（Open-Meteo）
+     OCF 逐小時只有 5 個欄位：時刻／溫度／相對濕度／風向／風速。
+     體感溫度、陣風、雲量、氣壓、逐小時降雨機會 OCF 完全冇，
+     所以另拉一支補上，OCF 仍然是主值（溫度、濕度、風以天文台為準）。
+
+     座標直接用 OCF 回包自帶的格點中心（Latitude／Longitude），
+     唔需要在程式內另存 12 組坐標，也唔會用任何用戶位置。
+     這支同樣冇 Access-Control-Allow-Origin，要走外殼代理白名單。
+     ========================================================= */
+  var OM_BASE = 'https://api.open-meteo.com/v1/forecast?';
+  var OM_TTL = 30 * 60 * 1000;              // 半個鐘：Open-Meteo 大約每小時更新一次
+  var OM_FIELDS = 'temperature_2m,apparent_temperature,relative_humidity_2m,' +
+    'precipitation_probability,wind_speed_10m,wind_gusts_10m,cloud_cover,surface_pressure';
+
   /* 27 個觀測站 → 所屬 OCF 格點（用站坐標算：row = 232 − round(lat×10)、
      col = round(lon×10) − 1133、編號 = row×16 + col）。
      格點解像度 0.1°，所以市區多站會落在同一格，屬正常。 */
@@ -2415,6 +2437,86 @@
     return OCF_BASE + grid + '.xml?v=' + Date.now();
   }
 
+  /* ---------- v2.3 Open-Meteo 補充 ---------- */
+  function omUrl(lat, lon) {
+    return OM_BASE + 'latitude=' + lat + '&longitude=' + lon +
+      '&hourly=' + OM_FIELDS +
+      '&timezone=Asia%2FHong_Kong&forecast_days=2&wind_speed_unit=kmh';
+  }
+
+  /* "2026-12-29T00:00" → "2026122900"，同 OCF 的 ForecastHour 同一種鍵 */
+  function omKey(s) {
+    s = String(s || '');
+    if (s.length < 13) return '';
+    return s.substring(0, 4) + s.substring(5, 7) + s.substring(8, 10) + s.substring(11, 13);
+  }
+
+  /* 取陣列第 i 個數字；null／undefined／空字串一律當「冇資料」（唔可以靠 isFinite，Number(null) 係 0） */
+  function numAt(a, i) {
+    if (!a) return null;
+    var v = a[i];
+    if (v === null || v === undefined || v === '') return null;
+    v = Number(v);
+    return isFinite(v) ? v : null;
+  }
+
+  function applyOM(d, grid) {
+    var h = d && d.hourly;
+    if (!h || Object.prototype.toString.call(h.time) !== '[object Array]' || !h.time.length) {
+      state.om = null;
+      return;
+    }
+    var map = {}, i, k;
+    for (i = 0; i < h.time.length; i++) {
+      k = omKey(h.time[i]);
+      if (!k) continue;
+      map[k] = {
+        ap: numAt(h.apparent_temperature, i),   // 體感
+        gu: numAt(h.wind_gusts_10m, i),         // 陣風
+        cc: numAt(h.cloud_cover, i),            // 雲量
+        sp: numAt(h.surface_pressure, i),       // 氣壓
+        pp: numAt(h.precipitation_probability, i) // 逐小時降雨機會
+      };
+    }
+    state.om = { grid: grid, map: map, at: new Date() };
+  }
+
+  /* 只認當前格點的補充資料，換站唔會串格 */
+  function omAt(hourKey) {
+    if (!state.om || !state.om.map) return null;
+    if (!state.hourMeta || state.om.grid !== state.hourMeta.grid) return null;
+    return state.om.map[hourKey] || null;
+  }
+
+  function ensureOm(force) {
+    var meta = state.hourMeta;
+    if (!meta) return;
+    var lat = Number(meta.lat), lon = Number(meta.lon);
+    if (!isFinite(lat) || !isFinite(lon)) return;
+
+    var fresh = state.om && state.om.grid === meta.grid &&
+      state.om.at && (new Date().getTime() - state.om.at.getTime()) < OM_TTL;
+    if (!force && fresh) {
+      if (state.dayCount === -2) renderHourly();
+      return;
+    }
+    if (state.omBusy) return;          // 同一時間只發一支，唔好連按就疊請求
+    state.omBusy = true;
+
+    xhrJson(omUrl(lat, lon), 8000).then(function (v) {
+      state.omBusy = false;
+      applyOM(v, meta.grid);
+      statNote('om', !!state.om);
+      if (state.dayCount === -2) renderHourly();
+      refreshStatIfOpen();
+    }, function () {
+      state.omBusy = false;
+      statNote('om', false);
+      if (state.dayCount === -2) renderHourly();
+      refreshStatIfOpen();
+    });
+  }
+
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
 
   /* 2026122823 → 23:00 */
@@ -2428,6 +2530,7 @@
     if (Object.prototype.toString.call(raw) !== '[object Array]' || !raw.length) {
       state.hourly = null;
       state.hourMeta = null;
+      state.om = null;
       return;
     }
     var now = new Date();
@@ -2453,7 +2556,9 @@
       area: GRID_AREA[grid] || '',
       pop: day0 ? String(day0.ForecastChanceOfRain || '') : '',
       icon: day0 ? day0.ForecastDailyWeather : null,
-      model: d.ModelTime ? String(d.ModelTime) : ''
+      model: d.ModelTime ? String(d.ModelTime) : '',
+      lat: Number(d.Latitude),
+      lon: Number(d.Longitude)
     };
   }
 
@@ -2484,6 +2589,7 @@
       if (meta.grid) tail.push('格點 ' + esc(meta.grid));
       if (meta.area) tail.push(esc(meta.area));
       tail.push('每小時');
+      if (state.om && state.om.grid === meta.grid) tail.push('補充 Open-Meteo');
       top += '<span class="src">' + tail.join('　·　') + '</span>';
     }
     el.hrTop.innerHTML = top;
@@ -2520,21 +2626,38 @@
       vv.className = 'hr-v';
       vv.textContent = isFinite(tv) ? fmtT(tv) + '°' : '--';
 
+      /* v2.3：OCF 主值（濕度、風）＋ Open-Meteo 補充（雲量、陣風、體感、雨%），
+         同一行內用「　」分隔，補充值只喺真有資料時才顯示 */
+      var om = omAt(String(it.ForecastHour));
+
       var m1 = document.createElement('div');
       m1.className = 'hr-m';
       var rh = Number(it.ForecastRelativeHumidity);
-      m1.textContent = isFinite(rh) ? '濕 ' + Math.round(rh) + '%' : '';
+      var s1 = isFinite(rh) ? '濕 ' + Math.round(rh) + '%' : '';
+      if (om && om.cc !== null) s1 += (s1 ? '　' : '') + '雲 ' + Math.round(om.cc) + '%';
+      m1.textContent = s1;
 
       var m2 = document.createElement('div');
       m2.className = 'hr-m';
       var ws = Number(it.ForecastWindSpeed);
       var wd = dirName(it.ForecastWindDirection);
-      m2.textContent = (wd && isFinite(ws)) ? wd + ' ' + Math.round(ws) : '';
+      var s2 = (wd && isFinite(ws)) ? wd + ' ' + Math.round(ws) : '';
+      if (om && om.gu !== null) s2 += (s2 ? '　' : '') + '陣 ' + Math.round(om.gu);
+      m2.textContent = s2;
+
+      var m3 = document.createElement('div');
+      m3.className = 'hr-m hr-om';
+      var s3 = '';
+      if (om && om.ap !== null) s3 += '體感 ' + fmtT(om.ap) + '°';
+      if (om && om.pp !== null) s3 += (s3 ? '　' : '') + '雨 ' + Math.round(om.pp) + '%';
+      if (!s3) m3.className = 'hr-m hr-om na';
+      m3.textContent = s3;
 
       cell.appendChild(tt);
       cell.appendChild(vv);
       cell.appendChild(m1);
       cell.appendChild(m2);
+      cell.appendChild(m3);
       frag.appendChild(cell);
     }
     el.hrGrid.textContent = '';
@@ -2556,6 +2679,7 @@
       state.ocfBusy = '';
       statNote('ocf', true);
       applyOCF(v);
+      ensureOm(force);                    // v2.3：順手補體感／陣風／雲量／雨%，手動重整理時一併刷新
       if (state.dayCount === -2) renderHourly();
       refreshStatIfOpen();
     }, function () {
@@ -2582,7 +2706,8 @@
     { k: 'ltmv', n: '能見度（4 站）' },
     { k: 'lhl', n: '閃電次數' },
     { k: 'swt', n: '特別天氣提示' },
-    { k: 'ocf', n: '逐小時預報（格點）' }
+    { k: 'ocf', n: '逐小時預報（格點）' },
+    { k: 'om', n: '逐小時補充（Open-Meteo）' }
   ];
 
   function statNote(k, ok) {

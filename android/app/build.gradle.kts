@@ -24,8 +24,8 @@ fun prop(key: String, fallback: String = ""): String =
     (localProps.getProperty(key) ?: System.getenv(key) ?: fallback)
 
 // 版本號只在這一行改
-val APP_VERSION_CODE = 11
-val APP_VERSION_NAME = "2.2"
+val APP_VERSION_CODE = 12
+val APP_VERSION_NAME = "2.3"
 
 android {
     namespace = "com.hkweather.tv"

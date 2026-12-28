@@ -9,12 +9,12 @@
 
 ## 下載
 
-**[HKWeatherTV-v2.2-kotlin.apk](https://github.com/benchan5110/hk-weather-tv/releases/latest)** — 680,367 bytes，普通側載安裝，不需要 ADB、不需要 root、不需要開發者選項。
+**[HKWeatherTV-v2.3-kotlin.apk](https://github.com/benchan5110/hk-weather-tv/releases/latest)** — 682,170 bytes，普通側載安裝，不需要 ADB、不需要 root、不需要開發者選項。
 
-- SHA-256：`87F11742FF3DEA8A4B1B4C17084200AD523F11908928B81F2E299F91D02F092B`
+- SHA-256：`957F2A61F17DA6740F763812F8BA8A4691D3CA0A57D885AC7A5BD1FDE2086B69`
 - 簽名憑證 SHA-256：`FAD054BEEF0D6F55993F6F29202E2839AB0C47A488A92665619E85425AA5F71F`
 
-v2.2 與 v1.4–v2.1 同一把簽名，可直接覆蓋安裝；裝了 v1.8 之後，以後的版本可以在電視上自己更新（見下節）。
+v2.3 與 v1.4–v2.2 同一把簽名，可直接覆蓋安裝；裝了 v1.8 之後，以後的版本可以在電視上自己更新（見下節）。
 
 想自己改界面就不用裝這個 APK，直接改 `web/index.html` 再按下節編譯。
 
@@ -24,7 +24,7 @@ v2.2 與 v1.4–v2.1 同一把簽名，可直接覆蓋安裝；裝了 v1.8 之�
 
 **MENU → 設定 → （第一行）立即更新 → OK**
 
-- 設定第一行平時寫「檢查更新」；查到有新版本就變成橙色「立即更新」，副標寫清 `v2.2 → v2.3` 與檔案大小
+- 設定第一行平時寫「檢查更新」；查到有新版本就變成橙色「立即更新」，副標寫清 `v2.3 → v2.4` 與檔案大小
 - 按 OK 之後交給系統下載器（通知欄有進度），下載完自動拉起安裝器；選區與設定保留
 - Android 8.0 起要另外允許「安裝未知應用」，第一次按會直接跳去該設定頁，允許後返回再按一次
 - 啟動時會靜默查一次（6 小時快取，唔會不停問 GitHub）；查到有新版只在右下角出一個橙色膠囊提示，**不會自己彈窗蓋住天氣**
@@ -80,7 +80,12 @@ v2.2 與 v1.4–v2.1 同一把簽名，可直接覆蓋安裝；裝了 v1.8 之�
 
 天文台的 OCF 格點主機 `maps.weather.gov.hk` 回 200，但**不發 `Access-Control-Allow-Origin`**。頁面 origin 是 `http://localhost/`，所以 WebView 內的 XHR 一定被同源策略擋住 —— 這不是可以靠改 HTML 繞過的。
 
-做法是外殼覆寫 `shouldInterceptRequest`（API 11 的舊簽名與 API 21 的新簽名兩個都要覆寫），只對白名單前綴 `https://maps.weather.gov.hk/ocf/dat/` 用 `HttpURLConnection` 取回 bytes 再交給 WebView。白名單外的一律返回 `null` 走正常網絡，所以這個代理不是通用通道，也不改任何其他請求。
+做法是外殼覆寫 `shouldInterceptRequest`（API 11 的舊簽名與 API 21 的新簽名兩個都要覆寫），只對白名單前綴用 `HttpURLConnection` 取回 bytes 再交給 WebView。白名單外的一律返回 `null` 走正常網絡，所以這個代理不是通用通道，也不改任何其他請求。
+
+v2.3 起白名單有兩條，條件完全一樣（HTTPS、GET、固定 UA、逾時 8 秒、非 200 回 `null` 走降級）：
+
+- `https://maps.weather.gov.hk/ocf/dat/` — 天文台 OCF 格點，供逐小時主值
+- `https://api.open-meteo.com/v1/` — 逐小時補充（體感、陣風、雲量、雨%）。這台**同樣不發 CORS 標頭**（實測只有 `X-RateLimit-Limit`），所以走同一條代理
 
 兩個直接後果要講清：
 
@@ -89,9 +94,9 @@ v2.2 與 v1.4–v2.1 同一把簽名，可直接覆蓋安裝；裝了 v1.8 之�
 
 ### 資料狀態頁怎麼讀
 
-設定第五行「資料狀態」列出 12 路接口：即時天氣、天氣概況、九天預報、警告摘要、警告全文、AQHI、日出日落、月出月落、能見度、閃電、特別天氣提示、逐小時。每行寫「正常／失敗／未查」+ 最近一次結果時刻。
+設定第五行「資料狀態」列出 13 路接口：即時天氣、天氣概況、九天預報、警告摘要、警告全文、AQHI、日出日落、月出月落、能見度、閃電、特別天氣提示、逐小時、逐小時補充（Open-Meteo）。每行寫「正常／失敗／未查」+ 最近一次結果時刻。
 
-逐小時那支要有結果，前提是外殼代理正常（即 APK 內執行）；在 PC 瀏覽器上它會一直顯示「失敗」，屬預期。
+逐小時與逐小時補充這兩支要有結果，前提是外殼代理正常（即 APK 內執行）；在 PC 瀏覽器上它們會一直顯示「失敗」，屬預期。逐小時補充失敗時，逐小時格只是收起第三行（體感／雨%），OCF 主值照樣顯示。
 
 ## 資料來源
 
@@ -108,6 +113,7 @@ v2.2 與 v1.4–v2.1 同一把簽名，可直接覆蓋安裝；裝了 v1.8 之�
 | 能見度（4 站） | 同上 `dataType=LTMV` |
 | 閃電次數 | 同上 `dataType=LHL` |
 | 逐小時預報（24 小時） | `maps.weather.gov.hk/ocf/dat/G{1–240}.xml`（天文台 OCF 格點；此主機不發 CORS 標頭，由外殼反向代理取回，見下節） |
+| 逐小時補充（體感、陣風、雲量、雨%） | `api.open-meteo.com/v1/forecast?latitude=&longitude=（取自 OCF 回包的格點中心）&timezone=Asia/Hong_Kong`（同樣不發 CORS，走同一條代理；30 分鐘快取） |
 | 空氣質素 | `dashboard.data.gov.hk/api/aqhi-individual?format=json` |
 | 天氣圖示 | `www.hko.gov.hk/images/HKOWxIconOutline/` |
 | IP 定位 | `ipwho.is` → `ipapi.co` → `freeipapi.com`（只用 IP 判斷城市） |
@@ -120,7 +126,7 @@ v2.2 與 v1.4–v2.1 同一把簽名，可直接覆蓋安裝；裝了 v1.8 之�
 - **純唯讀**：0 個 POST、0 個上傳端點
 - **不讀 GPS**、不讀電訊商、不讀裝置識別碼
 - IP 定位只把 IP 交給上述公開服務換取「大概城市／座標」，用不到時可完全手動揀區
-- v2.1 的反向代理只認一個前綴 `https://maps.weather.gov.hk/ocf/dat/`，仍是天文台官方主機、仍是 GET、UA 固定寫 `HKWeatherTV-TV/Android <版本>`（v2.2 起版本號由 Gradle 的 `BuildConfig` 帶入），不帶任何識別資訊，也不接受頁面傳入任意網址
+- 反向代理只認白名單前綴（v2.3 起兩條：`https://maps.weather.gov.hk/ocf/dat/` 與 `https://api.open-meteo.com/v1/`），都是對外公開的氣象主機、都是 GET、UA 固定寫 `HKWeatherTV-TV/Android <版本>`（v2.2 起版本號由 Gradle 的 `BuildConfig` 帶入），不帶任何識別資訊，也不接受頁面傳入任意網址；Open-Meteo 收到的只有一個香港格點坐標（由 OCF 回包提供），不是用戶位置
 - Android 權限只有 `INTERNET`、`ACCESS_NETWORK_STATE`，以及 v1.8 起為安裝更新而加的 `REQUEST_INSTALL_PACKAGES`（Android 8+ 才用到，低版本系統忽略）
 - 外殼 dex 內只有一個外部地址：`http://localhost/`（本地 assets 映射，不出網）；無 IP 直連、無簡訊／通話／定位／通訊錄 API
 
@@ -181,7 +187,7 @@ docs/                                          截圖
 | 位置 | 職責 |
 | --- | --- |
 | `web/index.html` | 界面、刷新排程、快取、IP 定位、按鍵語意 —— 全部業務邏輯 |
-| `android/.../MainActivity.kt` | 全屏、載入 asset、把遙控器按鍵轉成 `window.__tv()` 調用、BACK 分層轉發、v2.1 起加 OCF 白名單反向代理 |
+| `android/.../MainActivity.kt` | 全屏、載入 asset、把遙控器按鍵轉成 `window.__tv()` 調用、BACK 分層轉發、v2.1 起加白名單反向代理（v2.3 起兩條前綴：OCF + Open-Meteo） |
 
 外殼能碰到的東西就三處：`WebSettings`、`addJavascriptInterface`、`onKeyDown`。所以它不需要用兩套語言寫，也不值得維護兩份要同步的按鍵邏輯。早期 v1.3 的 Java 版（`MainActivity.java`）只留在本地作回退參考，沒有進倉庫，也不會再跟隨功能更新。
 
@@ -218,7 +224,7 @@ hkweather.alias=你的alias
 ./gradlew assembleRelease
 ```
 
-產物在 `android/app/build/outputs/apk/release/HKWeatherTV-v2.2-release.apk`。
+產物在 `android/app/build/outputs/apk/release/HKWeatherTV-v2.3-release.apk`。
 
 - `web/index.html` 直接當 `assets/index.html`（`sourceSets` 指向 `../../web`），**不用複製**，改完 HTML 直接重編就得
 - `local.properties` 沒寫 keystore 時仍可編（出未簽名 APK），只是裝不上機；GitHub Actions 就是這樣做「能不能編」的檢查
@@ -243,6 +249,7 @@ hkweather.alias=你的alias
 
 ## 版本
 
+- **v2.3** — **逐小時視圖補齊缺的欄位**。OCF 原始回包（`HourlyWeatherForecast` 219 筆）只有溫度／濕度／風向／風速四個值，沒有逐小時降雨機會、體感、陣風、雲量、氣壓 —— 頁頂那句「降雨機會 30%」其實來自同檔的日預報欄位。今次保留 OCF 做**主值**（溫度、濕度、風向風速），另向 **Open-Meteo**（`api.open-meteo.com/v1/forecast`）補**體感溫度、陣風、雲量、逐小時雨%**，兩邊用同一個小時鍵對齊：每格由兩行變三行（`濕 70%　雲 40%` / `東 10　陣 18` / `體感 13°　雨 10%`），頂部來源尾加「補充 Open-Meteo」。坐標直接用 OCF 回包自帶的 `Latitude`／`Longitude`（格點中心），**不另存坐標表、不涉用戶位置**；OM 結果 30 分鐘快取、按格點分開存，換站若格點未變不重拉。Open-Meteo **同樣不發 CORS 標頭**，白名單由一條擴為兩條（外殼代理行為不變）。OM 失敗時第三行自動收起（`display:none`，不留空行），OCF 主值照常，資料狀態頁由 12 路增至 13 路。順手把格內字級由溫度 `2.06rem`／細字 `.98rem` 調到 `1.86rem`／`.88rem` 並補 `line-height`，令三行在 40vh 格高內不裁切、行距不黏。
 - **v2.2** — **建置鏈遷移到 Kotlin + Gradle**（AGP 7.4.2 / Gradle 7.6.4 / Kotlin 1.9.24），取代原本手寫的 `build.ps1`（aapt2 + kotlinc + d8）。功能與界面與 v2.1 一致，驗收三條：**裝得到、跑得起、簽名指紋與 v2.1 完全相同**（`FAD054BE…5F71F`），可覆蓋安裝。版本號由 `defaultConfig` 提供（`versionCode 11` / `versionName 2.2`），Manifest 不再寫 `package`／`versionCode`／`versionName`／`uses-sdk`，只用 `namespace`；`web/index.html` 直接當 assets，改 HTML 不用再手動複製。keystore 路徑與密碼改由 `local.properties` 提供（不入版本庫），同時開 v1 + v2 簽名。編譯參數刻意與舊腳本等價（`compileSdk 30` / `minSdk 21` / `targetSdk 30` / `build-tools 30.0.3` / JVM target 1.8），另關掉 `ExpiredTargetSdkVersion` 這條 lint（側載 APK，不上 Play，targetSdk 30 是為保住舊 WebView 行為）。附帶好處：外殼 UA 由寫死的 `HKWeatherTV-TV/Android` 改為帶版本號（`BuildConfig.VERSION_NAME`），排查時一眼看得出邊個版本在拉資料。CI 加一條 `gradle-build`：每次 push 用 JDK 17 + Gradle wrapper 從零編一次，出錯即紅燈。
 - **v2.1** — 新增**第五視圖「逐小時」**：取天文台 OCF 格點（`maps.weather.gov.hk/ocf/dat/`）的未來 24 小時，每格鐘點／溫度／濕度／風向風速，底色按溫度由藍漸變到橙；27 個觀測站各自映射到所屬 0.1° 格點（市區 11 站同屬 G153），同格點換站不重複發請求。因為該主機不發 CORS 標頭，外殼加**白名單反向代理**（`shouldInterceptRequest` 新舊兩個重載，只認一個前綴，GET + 固定 UA，逾時 8 秒，非 200 回 `null` 走降級）。主頁大字溫度旁加**今日最低–最高**（取九日預報第一日，零額外請求）。設定加**第六行「資料狀態」**：逐支列出 12 路接口的「正常／失敗／未查」與時刻。▲▼ 由四檔擴為五檔；後三檔的左下提示由「返回預報」改寫成「BACK 回 5 天」（五檔循環後 ▲▼ 唔再係「返回」語意，寫清楚免盲按）。修好一個既有問題：設定面板開著時按 BACK，在 5 天模式下會直接退出 App（模態狀態未回報原生），現已一併納入 `setPicker` 回報。
 - **v2.0** — 新增**今日天文**第四個視圖與三組天文台公開數據接口：日出／日中／日落（`SRS`，附日照時長）、月出／月中／月落（`MRS`）、能見度四站（`LTMV`）、過去一小時閃電次數（`LHL`，含分區明細），再加上既有的**特別天氣提示**（`swt`）；▲▼ 由三檔擴為四檔循環，footer 膠囊加 `今日天文`。設定面板加**自動輪播（Kiosk）**：每 20 秒換一個視圖，開著浮層或 App 在背景時暫停，記在 localStorage。請求數由 5/6 支增至 10 支，全部失敗可降級（天文頁顯示「暫無資料」而主頁照常）

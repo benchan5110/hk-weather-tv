@@ -85,10 +85,13 @@ class MainActivity : Activity() {
 
         /**
          * 反向代理白名單：只有這幾個前綴會被原生側代取。
-         * 逐小時預報（OCF 格點）沒有 CORS 標頭，所以要靠這裡繞。
+         * 逐小時預報（OCF 格點）沒有 CORS 標頭，所以要靠這裡繞；
+         * v2.3 逐小時補充（體感／陣風／雲量／雨%）的 Open-Meteo 同樣不發 CORS 標頭。
+         * 兩者都只接受 GET，且不接受頁面傳入任意網址。
          */
         private val PROXY_PREFIXES = arrayOf(
-            "https://maps.weather.gov.hk/ocf/dat/"
+            "https://maps.weather.gov.hk/ocf/dat/",
+            "https://api.open-meteo.com/v1/"
         )
 
         /**
