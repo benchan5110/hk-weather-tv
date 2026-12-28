@@ -1,0 +1,1863 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="format-detection" content="telephone=no">
+<title>香港天文台 · 電視天氣</title>
+<style>
+  /* ===================================================================
+     兼容目標：Chromium 49+（Android 5.0 更新 WebView / Android 7+ 全部）
+     禁用：flex gap / display:grid / inset / aspect-ratio / :is() / clamp()
+     間距一律用「相鄰兄弟 margin」實現，等價於 gap。
+     =================================================================== */
+
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;
+    -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+
+  html{font-size:calc(100vw / 120);-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* 1rem = 16px @1920，等比縮放；鎖住舊 WebView 自動放大字 */
+  html,body{height:100%;width:100%;overflow:hidden;background:#060b14}
+  body{font-family:"Noto Sans TC","Noto Sans CJK TC","Source Han Sans TC","PingFang TC",
+       "Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+       color:#f2f7ff;-webkit-font-smoothing:antialiased;cursor:none;
+       -webkit-text-size-adjust:100%}
+
+  #bg{position:fixed;top:0;right:0;bottom:0;left:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(115% 85% at 10% -10%, #14395c 0%, rgba(20,57,92,0) 58%),
+      radial-gradient(95% 75% at 95% 110%, #0a2842 0%, rgba(10,40,66,0) 62%),
+      linear-gradient(158deg,#060b14 0%,#0a1524 56%,#061019 100%)}
+
+  /* 4.4vw 安全區：電視 overscan 邊緣可能被裁 */
+  #stage{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1;
+         display:-webkit-box;display:-webkit-flex;display:flex;
+         -webkit-flex-direction:column;flex-direction:column;
+         padding:4.2vh 4.4vw 3.2vh;
+         -webkit-transition:-webkit-transform 1.6s ease-out;
+         transition:transform 1.6s ease-out}
+
+  /* ---------- header ---------- */
+  header{-webkit-flex:0 0 auto;flex:0 0 auto;
+         display:-webkit-box;display:-webkit-flex;display:flex;
+         -webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;
+         -webkit-box-align:start;-webkit-align-items:flex-start;align-items:flex-start}
+  .h-right{text-align:right}
+
+  .eyebrow{font-size:1.3rem;letter-spacing:.3em;color:#7f96b5;font-weight:600;
+           display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-box-align:center;-webkit-align-items:center;align-items:center}
+  .place{font-size:4.4rem;font-weight:800;line-height:1.08;margin-top:.5vh;
+         letter-spacing:.01em;white-space:nowrap}
+  /* 地區名後面嘅小箭嘴：暗示「撳 OK 換區」 */
+  .place::after{content:"\25BE";font-size:.3em;color:#4ea8ff;margin-left:.3em;
+                vertical-align:middle;font-weight:700;opacity:.85}
+
+  .clock{font-size:3.9rem;font-weight:700;line-height:1;text-align:right}
+  .date{font-size:1.46rem;color:#8fa6c4;margin-top:1vh;text-align:right;font-weight:500}
+
+  /* 定位狀態標籤 */
+  #geoTAG{font-size:1.16rem;font-weight:600;letter-spacing:.04em;
+          padding:.35vh .7vw;border-radius:.6rem;margin-left:1.1vw;
+          background:rgba(78,168,255,.16);color:#8fc4ff;
+          border:.1rem solid rgba(78,168,255,.3);white-space:nowrap;
+          font-style:normal;-webkit-user-select:none;user-select:none}
+  #geoTAG.manual{background:rgba(255,255,255,.07);color:#93a9c6;
+                 border-color:rgba(255,255,255,.14)}
+  #geoTAG.err{background:rgba(255,179,64,.14);color:#ffb340;
+              border-color:rgba(255,179,64,.3)}
+
+  /* ---------- 警告條 ---------- */
+  #warn{display:none;-webkit-flex:0 0 auto;flex:0 0 auto;margin-top:1.5vh;
+        padding:1.3vh 1.4vw;border-radius:.85rem;
+        border-left:.6rem solid #ff5a5a;
+        background:rgba(255,90,90,.2);
+        font-size:1.8rem;font-weight:700;line-height:1.32;color:#fff}
+  #warn.on{display:block}
+  #warnText{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+  /* ---------- 警告詳情（收到 warningInfo 就自動展開，唔需要按鍵） ---------- */
+  .w-detail{display:none;margin-top:.9vh;padding-top:.9vh;
+            border-top:.05rem solid rgba(255,255,255,.22);
+            font-size:1.06rem;font-weight:400;line-height:1.45;color:#e6ecf4;
+            max-height:18vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  #warn.expanded .w-detail{display:block}
+  /* 展開後預報區讓位，避免整體擠出畫面 */
+  body.wd .days,body.wd #chart{height:31vh}
+
+  /* ---------- 九日溫度走勢圖（UP/DOWN 第三檔） ---------- */
+  /* 注意：.forecast 是 column flex，SVG 內容最小高度為 0，若不給 min-height
+     會被壓到 0 高度（睇落就係「圖表完全唔見」） */
+  #chart{display:none;height:40vh;min-height:26vh;width:100%;min-width:0;
+         -webkit-flex:1 1 auto;flex:1 1 auto}
+  body.view-chart .days{display:none}
+  body.view-chart #chart{display:block}
+  #chart svg{display:block;width:100%;height:100%}
+
+  /* ---------- main（flex 代替 grid） ---------- */
+  main{-webkit-flex:1 1 auto;flex:1 1 auto;
+       display:-webkit-box;display:-webkit-flex;display:flex;
+       -webkit-box-align:stretch;-webkit-align-items:stretch;align-items:stretch;
+       min-height:0;margin-top:2vh}
+  .now{-webkit-flex:1 1 0;flex:1 1 0;min-width:0;min-height:0;
+       background:linear-gradient(150deg,rgba(255,255,255,.075),rgba(255,255,255,.028));
+       border:.14rem solid rgba(255,255,255,.12);border-radius:1.5rem;
+       padding:2.6vh 2vw;
+       display:-webkit-box;display:-webkit-flex;display:flex;
+       -webkit-flex-direction:column;flex-direction:column;
+       -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}
+  .now > * + *{margin-top:2.1vh}
+
+  .forecast{-webkit-flex:1.42 1 0;flex:1.42 1 0;min-width:0;min-height:0;
+            margin-left:2.1vw;
+            display:-webkit-box;display:-webkit-flex;display:flex;
+            -webkit-flex-direction:column;flex-direction:column}
+  .forecast > * + *{margin-top:1.2vh}
+
+  .temp-row{display:-webkit-box;display:-webkit-flex;display:flex;
+            -webkit-box-align:center;-webkit-align-items:center;align-items:center}
+  .temp{font-size:13rem;font-weight:800;line-height:.84;letter-spacing:-.025em;white-space:nowrap}
+  .temp .u{font-size:.3em;font-weight:600;color:#9ab0cc;vertical-align:super;margin-left:.12em}
+  #curIcon{width:10rem;height:10rem;object-fit:contain;display:none;margin-left:1.6vw;
+           -webkit-filter:drop-shadow(0 .4rem 1rem rgba(0,0,0,.5));
+           filter:drop-shadow(0 .4rem 1rem rgba(0,0,0,.5))}
+
+  .metrics{display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-flex-wrap:wrap;flex-wrap:wrap;
+           -webkit-box-align:baseline;-webkit-align-items:baseline;align-items:baseline}
+  .metric{font-size:1.58rem;color:#a9bcd6}
+  .metric + .metric{margin-left:2.6vw}
+  .metric b{font-size:1.5em;color:#fff;font-weight:700;margin-left:.4em}
+
+  .desc{border-top:.14rem solid rgba(255,255,255,.1);padding-top:1.6vh;
+        min-height:0;font-size:1.52rem;line-height:1.6;color:#d3e0f2;
+        max-height:23vh;overflow:hidden;
+        display:-webkit-box;display:-webkit-flex;display:flex;
+        -webkit-flex-direction:column;flex-direction:column}
+  #descGen{color:#8fa6c4;display:-webkit-box;-webkit-line-clamp:1;
+           -webkit-box-orient:vertical;overflow:hidden}
+  #descText{font-weight:500;display:-webkit-box;-webkit-line-clamp:2;
+            -webkit-box-orient:vertical;overflow:hidden;margin-top:.5vh}
+  #descOut{color:#8fa6c4;font-size:.94em;display:-webkit-box;-webkit-line-clamp:2;
+           -webkit-box-orient:vertical;overflow:hidden;margin-top:.5vh}
+
+  /* ---------- 預報卡（flex 代替 grid） ---------- */
+  .fc-head{-webkit-flex:0 0 auto;flex:0 0 auto;
+           display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;
+           -webkit-box-align:baseline;-webkit-align-items:baseline;align-items:baseline;
+           font-size:1.3rem;color:#7f96b5;letter-spacing:.14em;font-weight:600;padding:0 .2vw}
+
+  .days{display:-webkit-box;display:-webkit-flex;display:flex;height:40vh;min-height:0;
+        -webkit-flex:1 1 auto;flex:1 1 auto}
+  .days[data-n="5"] .day{-webkit-flex:1 1 0;flex:1 1 0}
+  .days[data-n="9"] .day{-webkit-flex:1 1 0;flex:1 1 0}
+
+  .day{min-width:0;background:rgba(255,255,255,.055);
+       border:.14rem solid rgba(255,255,255,.16);border-radius:1rem;
+       display:-webkit-box;display:-webkit-flex;display:flex;
+       -webkit-flex-direction:column;flex-direction:column;
+       -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+       -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;
+       padding:2.2vh .2vw;overflow:hidden}
+  /* 卡片會被拉伸到可用高度，用固定間距＋居中，避免內容上下散開 */
+  .day > * + *{margin-top:2.2vh}
+  .day + .day{margin-left:.85vw}
+  .day.today{border-color:rgba(78,168,255,.7);background:rgba(78,168,255,.14)}
+  .d-w{font-size:1.66rem;font-weight:700;white-space:nowrap;
+       max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .d-d{font-size:1.18rem;color:#8ba1bd;margin-top:.4vh;white-space:nowrap}
+  .d-i{width:3.3rem;height:3.3rem;object-fit:contain;display:block}
+  .d-t{font-size:1.56rem;font-weight:700;white-space:nowrap}
+  .d-t span{color:#93a9c6;font-weight:500;font-size:.84em}
+  .d-p{font-size:1.02rem;color:#7f96b5;letter-spacing:.04em;white-space:nowrap;
+       max-width:100%;overflow:hidden}
+
+  .days[data-n="9"] .d-w{font-size:1.28rem}
+  .days[data-n="9"] .d-d{font-size:.98rem}
+  .days[data-n="9"] .d-i{width:2.5rem;height:2.5rem}
+  .days[data-n="9"] .d-t{font-size:1.24rem}
+  .days[data-n="9"] .d-p{font-size:.9rem}
+  .days[data-n="9"] .day{padding:2vh .1vw}
+
+  /* ---------- 分區條 ---------- */
+  .strip-wrap{-webkit-flex:0 0 auto;flex:0 0 auto;position:relative;overflow:hidden;
+    margin-top:1.5vh;
+    -webkit-mask-image:-webkit-linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+  #strip{display:-webkit-box;display:-webkit-flex;display:flex;
+         -webkit-transition:-webkit-transform .3s cubic-bezier(.4,0,.2,1);
+         transition:transform .3s cubic-bezier(.4,0,.2,1)}
+  .chip{-webkit-flex:0 0 auto;flex:0 0 auto;
+        display:-webkit-box;display:-webkit-flex;display:flex;
+        -webkit-flex-direction:column;flex-direction:column;
+        -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+        padding:1.1vh 1vw;border-radius:.8rem;background:rgba(255,255,255,.045);
+        border:.14rem solid transparent;color:#93a9c6;font-size:1.18rem;
+        min-width:7vw;line-height:1.2;white-space:nowrap}
+  .chip + .chip{margin-left:.7vw}
+  .chip .ct{font-size:1.32em;font-weight:700;color:#dbe7f7;margin-top:.25vh}
+  .chip.active{border-color:#4ea8ff;background:rgba(78,168,255,.2);color:#eaf4ff}
+  .chip.active .ct{color:#fff;font-size:1.5em}
+
+  /* ---------- footer ---------- */
+  footer{-webkit-flex:0 0 auto;flex:0 0 auto;
+         display:-webkit-box;display:-webkit-flex;display:flex;
+         -webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;
+         -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+         margin-top:1.4vh;font-size:1.14rem;color:#7b91ad}
+  .hint{letter-spacing:.03em;font-weight:500}
+  .hint b{color:#a9bcd6;font-weight:700}
+  #stale{color:#ffb340;font-weight:700;display:none}
+  #stale.on{display:inline}
+
+  /* ---------- 地區選擇器 ---------- */
+  #picker{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;display:none;
+          background:rgba(3,6,11,.94);
+          -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+          -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}
+  #picker.on{display:-webkit-box;display:-webkit-flex;display:flex}
+  #pickerCard{width:88vw;max-height:86vh;
+              background:linear-gradient(160deg,#13253c,#0a1421);
+              border:.14rem solid rgba(255,255,255,.15);border-radius:1.6rem;
+              padding:2.6vh 2.2vw 2vw;
+              display:-webkit-box;display:-webkit-flex;display:flex;
+              -webkit-flex-direction:column;flex-direction:column;
+              -webkit-box-shadow:0 2.4rem 5.6rem rgba(0,0,0,.65);
+              box-shadow:0 2.4rem 5.6rem rgba(0,0,0,.65)}
+  #pickerCard > * + *{margin-top:1.7vh}
+
+  .pk-head{display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;
+           -webkit-box-align:baseline;-webkit-align-items:baseline;align-items:baseline}
+  .pk-title{font-size:2.1rem;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+  .pk-sub{font-size:1.24rem;color:#7f96b5;letter-spacing:.06em;font-weight:500;
+          text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+          margin-left:2vw}
+
+  .pk-grid{-webkit-flex:1 1 auto;flex:1 1 auto;min-height:0;overflow:hidden;
+           display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-flex-wrap:wrap;flex-wrap:wrap;
+           margin:0 -.4vw -1vh;align-content:flex-start}
+  .pk-cell{width:calc(16.6667% - .8vw);margin:0 .4vw 1vh;
+           position:relative;
+           display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-flex-direction:column;flex-direction:column;
+           -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+           -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;
+           padding:1.4vh .3vw;border-radius:.85rem;
+           background:rgba(255,255,255,.05);border:.15rem solid transparent;
+           color:#9fb2cc;
+           -webkit-transition:background .12s,border-color .12s,color .12s;
+           transition:background .12s,border-color .12s,color .12s}
+  .pk-cell .n{font-size:1.34rem;font-weight:600;white-space:nowrap;
+              max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .pk-cell .v{font-size:1.56rem;font-weight:800;color:#dbe7f7;margin-top:.3vh}
+  .pk-cell.cur{border-color:rgba(78,168,255,.45)}
+  .pk-cell.cur .n::after{content:"\2713";color:#4ea8ff;font-size:.8em;margin-left:.25em}
+  .pk-cell.focus{background:rgba(78,168,255,.26);border-color:#4ea8ff;color:#fff;
+                 -webkit-box-shadow:0 0 0 .12rem rgba(78,168,255,.4),0 .6rem 1.6rem rgba(0,0,0,.5);
+                 box-shadow:0 0 0 .12rem rgba(78,168,255,.4),0 .6rem 1.6rem rgba(0,0,0,.5)}
+  .pk-cell.focus .v{color:#fff}
+  /* 「自動定位」格 */
+  .pk-cell.auto{background:rgba(48,209,88,.12);border-color:rgba(48,209,88,.3);color:#9fe6b4}
+  .pk-cell.auto .n{color:#c8f5d5}
+  .pk-cell.auto .v{color:#8fe3a6;font-size:1.2rem;font-weight:600;letter-spacing:.06em}
+  .pk-cell.auto.cur{border-color:#30d158}
+  .pk-cell.auto.focus{background:rgba(48,209,88,.3);border-color:#30d158;
+                      -webkit-box-shadow:0 0 0 .12rem rgba(48,209,88,.4),0 .6rem 1.6rem rgba(0,0,0,.5);
+                      box-shadow:0 0 0 .12rem rgba(48,209,88,.4),0 .6rem 1.6rem rgba(0,0,0,.5)}
+
+  .pk-foot{display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;
+           -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+           font-size:1.18rem;color:#7b91ad;
+           border-top:.12rem solid rgba(255,255,255,.09);padding-top:1.1vh}
+  .pk-foot b{color:#a9bcd6;font-weight:700}
+
+  /* ---------- 錯誤浮層（只在出錯時出現，方便截圖回報） ---------- */
+  #err{position:fixed;left:0;right:0;bottom:0;z-index:99;display:none;
+       background:rgba(120,10,10,.94);color:#ffd9d9;
+       font:1.1rem/1.5 monospace;padding:1vh 1.5vw;
+       max-height:22vh;overflow:auto;white-space:pre-wrap;word-break:break-all}
+  #err.on{display:block}
+
+  /* ---------- 日夜自動 + 閒置保護（電視防燒屏） ---------- */
+  #shade{position:fixed;top:0;right:0;bottom:0;left:0;z-index:8;
+         pointer-events:none;background:#0a0600;opacity:0;
+         -webkit-transition:opacity .9s ease;transition:opacity .9s ease}
+  body.night #shade{opacity:.13}   /* 18:00–06:00：微微壓暗，夜晚睇得舒服 */
+  body.dim   #shade{opacity:.55}   /* 閒置 3 分鐘：大幅度壓暗，減烙印 */
+
+  .ver{color:#42597a;font-size:.86rem;margin-left:1.2vw;letter-spacing:.08em}
+</style>
+</head>
+<body>
+
+<div id="bg"></div>
+
+<div id="stage">
+  <header>
+    <div class="h-left">
+      <div class="eyebrow">香港天文台 · 開放數據<i id="geoTAG">定位中…</i></div>
+      <h1 class="place" id="place">香港天文台</h1>
+    </div>
+    <div class="h-right">
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date">載入中</div>
+    </div>
+  </header>
+
+  <div id="warn"><span id="warnText"></span><div class="w-detail" id="warnDetail"></div></div>
+
+  <main>
+    <section class="now">
+      <div class="temp-row">
+        <div class="temp"><span id="temp">--</span><span class="u">&deg;C</span></div>
+        <img id="curIcon" alt="">
+      </div>
+      <div class="metrics">
+        <div class="metric">濕度<b id="hum">--</b></div>
+        <div class="metric">紫外線<b id="uv">--</b></div>
+        <div class="metric">空氣<b id="aqhi">--</b></div>
+      </div>
+      <div class="desc">
+        <div id="descGen">正在從香港天文台獲取最新天氣…</div>
+        <div id="descText"></div>
+        <div id="descOut"></div>
+      </div>
+    </section>
+
+    <section class="forecast">
+      <div class="fc-head">
+        <span id="fcTitle">未來 5 天天氣預報</span>
+        <span>&#9650;&#9660; 切換視圖</span>
+      </div>
+      <div class="days" id="days" data-n="5"></div>
+      <div id="chart"></div>
+    </section>
+  </main>
+
+  <div class="strip-wrap" id="stripWrap">
+    <div id="strip"></div>
+  </div>
+
+  <footer>
+    <div class="hint"><b>OK</b> 選地區　<b>&#9664; &#9654;</b> 上／下一個區　<b>&#9650; &#9660;</b> 切換天數　<b>MENU</b> 更新</div>
+    <div>
+      <span id="stale"></span><span id="upd">資料時間 —</span><span class="ver">v1.3</span>
+    </div>
+  </footer>
+</div>
+
+<!-- 日夜自動 + 閒置防燒屏遮罩（pointer-events:none，不擋按鍵） -->
+<div id="shade"></div>
+
+<!-- ===== 地區選擇器（按 OK 開啟） ===== -->
+<div id="picker">
+  <div id="pickerCard">
+    <div class="pk-head">
+      <div class="pk-title">選擇地區</div>
+      <div class="pk-sub" id="pkSub"></div>
+    </div>
+    <div class="pk-grid" id="pkGrid"></div>
+    <div class="pk-foot">
+      <span><b>&#9664; &#9654; &#9650; &#9660;</b> 移動　<b>OK</b> 選定</span>
+      <span><b>返回</b> 取消</span>
+    </div>
+  </div>
+</div>
+
+<div id="err"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     運行環境兼容目標：Chromium 49+（ES5 only）
+     禁止：箭頭函數 / let / const / 模板字符串 / 解構 /
+          Promise.allSettled / AbortController / fetch
+     ========================================================= */
+
+  /* ===== 出錯時顯示紅條，方便用戶截圖回報 ===== */
+  window.onerror = function (msg, url, line) {
+    var box = document.getElementById('err');
+    if (!box) return;
+    box.className = 'on';
+    box.textContent += '[ERR] ' + String(msg) + '  @line ' + line + '\n';
+    return false;
+  };
+
+  var API = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php';
+  var ICON_BASE = 'https://www.hko.gov.hk/images/HKOWxIconOutline/pic';
+  var CACHE_KEY = 'hko_tv_v3';
+  var PREF_KEY = 'hko_tv_pref';
+  var GEO_KEY = 'hko_tv_geo';
+  var GEO_TTL = 12 * 3600 * 1000;          // IP 定位結果快取 12 小時
+  var REFRESH_MS = 10 * 60 * 1000;         // 天氣資料刷新間隔
+
+  /* ===== 27 個自動氣象站近似座標（用於把 IP 定位映射到最近觀測站） ===== */
+  var STATIONS = [
+    ['京士柏', 22.3119, 114.1728],
+    ['香港天文台', 22.3019, 114.1742],
+    ['黃竹坑', 22.2483, 114.1700],
+    ['打鼓嶺', 22.5286, 114.1556],
+    ['流浮山', 22.4689, 113.9839],
+    ['大埔', 22.4475, 114.1786],
+    ['沙田', 22.4025, 114.1836],
+    ['屯門', 22.3889, 113.9642],
+    ['將軍澳', 22.3078, 114.2611],
+    ['西貢', 22.3819, 114.2725],
+    ['長洲', 22.2014, 114.0267],
+    ['赤鱲角', 22.3092, 113.9147],
+    ['青衣', 22.3450, 114.1050],
+    ['石崗', 22.4356, 114.0850],
+    ['荃灣可觀', 22.3736, 114.1094],
+    ['荃灣城門谷', 22.3819, 114.1297],
+    ['香港公園', 22.2783, 114.1628],
+    ['筲箕灣', 22.2817, 114.2294],
+    ['九龍城', 22.3303, 114.1861],
+    ['跑馬地', 22.2700, 114.1833],
+    ['黃大仙', 22.3400, 114.1950],
+    ['赤柱', 22.2164, 114.2192],
+    ['觀塘', 22.3150, 114.2231],
+    ['深水埗', 22.3350, 114.1611],
+    ['啟德跑道公園', 22.3053, 114.2144],
+    ['元朗公園', 22.4422, 114.0217],
+    ['大美督', 22.4647, 114.2419]
+  ];
+
+  var el = {
+    stage: document.getElementById('stage'),
+    place: document.getElementById('place'),
+    geoTAG: document.getElementById('geoTAG'),
+    clock: document.getElementById('clock'),
+    date: document.getElementById('date'),
+    warn: document.getElementById('warn'),
+    warnText: document.getElementById('warnText'),
+    warnDetail: document.getElementById('warnDetail'),
+    temp: document.getElementById('temp'),
+    curIcon: document.getElementById('curIcon'),
+    hum: document.getElementById('hum'),
+    uv: document.getElementById('uv'),
+    aqhi: document.getElementById('aqhi'),
+    descGen: document.getElementById('descGen'),
+    descText: document.getElementById('descText'),
+    descOut: document.getElementById('descOut'),
+    days: document.getElementById('days'),
+    chart: document.getElementById('chart'),
+    fcTitle: document.getElementById('fcTitle'),
+    strip: document.getElementById('strip'),
+    stripWrap: document.getElementById('stripWrap'),
+    stale: document.getElementById('stale'),
+    upd: document.getElementById('upd'),
+    picker: document.getElementById('picker'),
+    pkGrid: document.getElementById('pkGrid'),
+    pkSub: document.getElementById('pkSub')
+  };
+
+  var state = {
+    stations: [],
+    idx: 0,
+    dayCount: 5,          // 5 / 9 / 0（0 = 走勢圖）
+    forecast: [],
+    aqhiList: null,
+    warnInfo: [],
+    warnNames: {},
+    busy: false,
+    retry: 0,
+    lastOkAt: null,
+    dataTime: null,
+    pickerOpen: false,
+    pickerIdx: 0
+  };
+
+  /* =========================================================
+     空氣質素健康指數（環保署，經 data.gov.hk 城市儀表板 API）
+     資料源：https://dashboard.data.gov.hk/api/aqhi-individual?format=json
+     ========================================================= */
+  var AQHI_URL = 'https://dashboard.data.gov.hk/api/aqhi-individual?format=json';
+
+  // 天文台 27 個觀測站 → 就近的環保署空氣監測站
+  var AQHI_MAP = {
+    '京士柏': 'Sham Shui Po', '香港天文台': 'Sham Shui Po', '黃竹坑': 'Southern',
+    '打鼓嶺': 'North', '流浮山': 'Yuen Long', '大埔': 'Tai Po', '沙田': 'Sha Tin',
+    '屯門': 'Tuen Mun', '將軍澳': 'Tseung Kwan O', '西貢': 'Tseung Kwan O',
+    '長洲': 'Southern', '赤鱲角': 'Tung Chung', '青衣': 'Kwai Chung',
+    '石崗': 'Yuen Long', '荃灣可觀': 'Tsuen Wan', '荃灣城門谷': 'Tsuen Wan',
+    '香港公園': 'Central/Western', '筲箕灣': 'Eastern', '九龍城': 'Kwun Tong',
+    '跑馬地': 'Causeway Bay', '黃大仙': 'Kwun Tong', '赤柱': 'Southern',
+    '觀塘': 'Kwun Tong', '深水埗': 'Sham Shui Po', '啟德跑道公園': 'Kwun Tong',
+    '元朗公園': 'Yuen Long', '大美督': 'Tai Po'
+  };
+
+  var RISK_TC = {
+    'Low': '低', 'Moderate': '中', 'High': '高',
+    'Very High': '甚高', 'Serious': '嚴重'
+  };
+  var RISK_COLOR = {
+    'Low': '#30d158', 'Moderate': '#ffd60a', 'High': '#ff9f0a',
+    'Very High': '#ff453a', 'Serious': '#ff2d55'
+  };
+
+  /* =========================================================
+     偏好：手動選區 or 自動定位
+     ========================================================= */
+  var pref = { manual: false, place: '' };
+  var geoCache = null;           // { t, lat, lon, city, station, foreign }
+  var pendingPlace = '';         // 資料未載入時先記住要顯示的區
+  var prefTimer = null;
+
+  function lsGet(k) {
+    try { return localStorage.getItem(k); } catch (e) { return null; }
+  }
+  function lsSet(k, v) {
+    try { localStorage.setItem(k, v); } catch (e) { /* 私隱模式 / DOM storage 關閉 */ }
+  }
+
+  function readPref() {
+    var raw = lsGet(PREF_KEY);
+    if (raw) {
+      try {
+        var o = JSON.parse(raw);
+        if (o && typeof o === 'object') {
+          pref.manual = !!o.manual;
+          pref.place = String(o.place || '');
+          return;
+        }
+      } catch (e) { /* 落到下面 */ }
+    }
+    // 兼容上一版的純字串格式
+    var old = lsGet('hko_tv_place');
+    if (old) {
+      pref.manual = true;
+      pref.place = old;
+      savePrefNow();            // 遷移成新格式
+      try { localStorage.removeItem('hko_tv_place'); } catch (e) { /* 無 storage */ }
+      // 舊 key 一定要刪：否則日後清了 hko_tv_pref，會被舊值「詐屍」復活
+    }
+  }
+
+  function savePref() {
+    if (prefTimer) clearTimeout(prefTimer);
+    prefTimer = setTimeout(function () {
+      prefTimer = null;
+      lsSet(PREF_KEY, JSON.stringify({ manual: pref.manual, place: pref.place }));
+    }, 400);
+  }
+
+  // 用戶按掣確認選區／按左右鍵切區時走呢條：立即寫盤。
+  // 只靠 400ms 防抖嘅話，選完即刻關機或切去 HDMI 就會丟失選擇。
+  function savePrefNow() {
+    if (prefTimer) { clearTimeout(prefTimer); prefTimer = null; }
+    lsSet(PREF_KEY, JSON.stringify({ manual: pref.manual, place: pref.place }));
+  }
+
+  function readGeoCache() {
+    var raw = lsGet(GEO_KEY);
+    if (!raw) return;
+    try {
+      var g = JSON.parse(raw);
+      if (g && g.t && Date.now() - g.t < GEO_TTL) geoCache = g;
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function saveGeoCache(g) {
+    geoCache = g;
+    lsSet(GEO_KEY, JSON.stringify(g));
+  }
+
+  /* =========================================================
+     工具
+     ========================================================= */
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function hhmm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+  function fmtT(v) {
+    // Number('') === 0、Number(null) === 0 —— 唔先擋空值，缺測站就會顯示「0°C」
+    if (v === null || v === undefined || v === '' || v === '--') return '--';
+    var n = Number(v);
+    if (!isFinite(n)) return '--';
+    return String(Math.round(n));
+  }
+
+  function ymd(d) {
+    return '' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+  }
+
+  // 兼容 ISO（flw）與中文格式「2026年12月21日 下午 04:02:00」（rhrread）
+  function parseTime(v) {
+    if (!v) return null;
+    var d = new Date(v);
+    if (!isNaN(d.getTime())) return d;
+    var m = String(v).match(/(\d{4})年(\d{1,2})月(\d{1,2})日\s*(上午|下午)?\s*(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    var hh = parseInt(m[5], 10);
+    if (m[4] === '下午' && hh < 12) hh += 12;
+    if (m[4] === '上午' && hh === 12) hh = 0;
+    return new Date(+m[1], +m[2] - 1, +m[3], hh, +m[6]);
+  }
+
+  var WD = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+  /* =========================================================
+     時鐘：對齊到下一分鐘，不每秒重繪
+     ========================================================= */
+  function tickClock() {
+    var d = new Date();
+    el.clock.textContent = hhmm(d);
+    el.date.textContent = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' +
+                          d.getDate() + '日 · ' + WD[d.getDay()];
+    var wait = 60000 - (d.getSeconds() * 1000 + d.getMilliseconds());
+    applyNight(d.getHours());
+    setTimeout(tickClock, wait + 60);
+  }
+
+  /* =========================================================
+     防燒屏：每 60 秒微移 1–2px
+     ========================================================= */
+  var SHIFTS = [[0, 0], [2, 1], [-2, -1], [1, 2], [-1, -2]];
+  var shiftIdx = 0;
+
+  function startAntiBurn() {
+    setInterval(function () {
+      shiftIdx = (shiftIdx + 1) % SHIFTS.length;
+      el.stage.style.webkitTransform = 'translate(' + SHIFTS[shiftIdx][0] + 'px,' + SHIFTS[shiftIdx][1] + 'px)';
+      el.stage.style.transform = 'translate(' + SHIFTS[shiftIdx][0] + 'px,' + SHIFTS[shiftIdx][1] + 'px)';
+    }, 60000);
+  }
+
+  /* =========================================================
+     日夜自動：18:00–06:00 轉夜間（微壓暗），日間還原
+     ========================================================= */
+  var nightOn = null;
+  function applyNight(h) {
+    var on = (h >= 18 || h < 6);
+    if (on === nightOn) return;          // 只在切換時動 DOM，避免每分鐘重排
+    nightOn = on;
+    if (on) document.body.classList.add('night');
+    else document.body.classList.remove('night');
+  }
+
+  /* =========================================================
+     閒置保護：無按鍵 3 分鐘大幅壓暗，任何按鍵即刻恢復
+     ========================================================= */
+  var idleTimer = null;
+  function pokeIdle() {
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    document.body.classList.remove('dim');
+    idleTimer = setTimeout(function () {
+      idleTimer = null;
+      document.body.classList.add('dim');
+    }, 180000);
+  }
+
+  /* =========================================================
+     網絡：XHR + 手寫超時（不用 fetch / AbortController）
+     ========================================================= */
+  function xhrJson(url, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var xhr = new XMLHttpRequest();
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        try { xhr.abort(); } catch (e) { /* 已結束 */ }
+        reject(new Error('timeout'));
+      }, timeoutMs || 9000);
+
+      function finish(fn, arg) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        fn(arg);
+      }
+
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (done) return;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          var parsed;
+          try { parsed = JSON.parse(xhr.responseText); }
+          catch (e) { finish(reject, new Error('bad json')); return; }
+          finish(resolve, parsed);
+        } else {
+          finish(reject, new Error('http ' + xhr.status));
+        }
+      };
+      xhr.onerror = function () { finish(reject, new Error('network')); };
+      xhr.ontimeout = function () { finish(reject, new Error('timeout')); };
+
+      try {
+        xhr.open('GET', url, true);
+        xhr.send();
+      } catch (e) {
+        finish(reject, e);
+      }
+    });
+  }
+
+  function weatherUrl(type) {
+    return API + '?dataType=' + type + '&lang=tc';
+  }
+
+  /* Promise.allSettled 的 ES5 等價物（Chrome 76 才有原生實作） */
+  function settleAll(list) {
+    return Promise.all(list.map(function (p) {
+      return p.then(
+        function (v) { return { ok: true, value: v }; },
+        function (e) { return { ok: false, error: e }; }
+      );
+    }));
+  }
+
+  /* =========================================================
+     IP 定位
+     ========================================================= */
+  var GEO_SRC = [
+    {
+      url: 'https://ipwho.is/',
+      parse: function (d) {
+        if (!d || d.success === false) return null;
+        if (d.country_code && d.country_code !== 'HK') {
+          return { foreign: true, city: d.city || d.country || '海外' };
+        }
+        if (!isFinite(d.latitude) || !isFinite(d.longitude)) return null;
+        return { lat: +d.latitude, lon: +d.longitude, city: d.city || '' };
+      }
+    },
+    {
+      url: 'https://ipapi.co/json/',
+      parse: function (d) {
+        if (!d || !isFinite(d.latitude)) return null;
+        if (d.country_code && d.country_code !== 'HK') {
+          return { foreign: true, city: d.city || d.country_name || '海外' };
+        }
+        return { lat: +d.latitude, lon: +d.longitude, city: d.city || '' };
+      }
+    },
+    {
+      url: 'https://freeipapi.com/api/json',
+      parse: function (d) {
+        if (!d || !isFinite(d.latitude)) return null;
+        if (d.countryCode && d.countryCode !== 'HK') {
+          return { foreign: true, city: d.cityName || d.countryName || '海外' };
+        }
+        return { lat: +d.latitude, lon: +d.longitude, city: d.cityName || '' };
+      }
+    }
+  ];
+
+  // 平面近似即可：香港範圍內誤差 < 200m，足夠選最近站
+  function dist2(la1, lo1, la2, lo2) {
+    var dx = (lo1 - lo2) * 102.6;
+    var dy = (la1 - la2) * 111.0;
+    return dx * dx + dy * dy;
+  }
+
+  function nearestStation(lat, lon) {
+    var best = '', bd = Infinity;
+    for (var i = 0; i < STATIONS.length; i++) {
+      var s = STATIONS[i];
+      var d = dist2(lat, lon, s[1], s[2]);
+      if (d < bd) { bd = d; best = s[0]; }
+    }
+    return best;
+  }
+
+  function setGeoTag(text, cls) {
+    if (!el.geoTAG) return;
+    el.geoTAG.textContent = text;
+    el.geoTAG.className = cls || '';
+  }
+
+  function ipLocate(force) {
+    if (!force && geoCache) { applyGeo(geoCache); return; }
+
+    setGeoTag('定位中…', '');
+
+    var i = 0;
+    function next() {
+      if (i >= GEO_SRC.length) {
+        setGeoTag('定位失敗 · 可手動選區', 'err');
+        return;
+      }
+      var src = GEO_SRC[i++];
+      xhrJson(src.url, 6000).then(function (raw) {
+        var g = null;
+        try { g = src.parse(raw); } catch (e) { g = null; }
+        if (!g) { next(); return; }
+
+        if (g.foreign) {
+          saveGeoCache({ t: Date.now(), foreign: true, city: g.city, station: '' });
+          setGeoTag('非香港網絡 · ' + g.city, 'err');
+          return;
+        }
+        var name = nearestStation(g.lat, g.lon);
+        var rec = { t: Date.now(), lat: g.lat, lon: g.lon, city: g.city, station: name, foreign: false };
+        saveGeoCache(rec);
+        applyGeo(rec);
+      }, function () {
+        next();
+      });
+    }
+    next();
+  }
+
+  function applyGeo(g) {
+    if (!g || g.foreign) {
+      setGeoTag(g && g.city ? '非香港網絡 · ' + g.city : '未定位', 'err');
+      return;
+    }
+    if (pref.manual) {                     // 用戶手動選過，唔搶佢嘅選擇
+      setGeoTag('手動 · ' + (pref.place || '—'), 'manual');
+      return;
+    }
+    if (g.station) {
+      pendingPlace = g.station;
+      applyPlaceByName(g.station);
+      setGeoTag('自動定位' + (g.city && g.city !== g.station ? ' · ' + g.city : ''), '');
+    }
+  }
+
+  /* =========================================================
+     警告分級配色
+     ========================================================= */
+  var RULES = [
+    [/十號熱帶氣旋|十號風球/, '#ff2d55', 'rgba(255,45,85,.24)'],
+    [/九號熱帶氣旋|九號風球/, '#ff3b30', 'rgba(255,59,48,.24)'],
+    [/八號熱帶氣旋|八號東北|八號東南|八號西北|八號西南|八號風球/, '#ff453a', 'rgba(255,69,58,.22)'],
+    [/三號熱帶氣旋|三號風球/, '#0a84ff', 'rgba(10,132,255,.22)'],
+    [/一號熱帶氣旋|一號風球/, '#30d158', 'rgba(48,209,88,.2)'],
+    [/黑色暴雨/, '#ff2d55', 'rgba(255,45,85,.24)'],
+    [/紅色暴雨/, '#ff453a', 'rgba(255,69,58,.22)'],
+    [/黃色暴雨/, '#ffd60a', 'rgba(255,214,10,.18)'],
+    [/酷熱/, '#ff9f0a', 'rgba(255,159,10,.2)'],
+    [/寒冷/, '#64d2ff', 'rgba(100,210,255,.18)'],
+    [/雷暴/, '#bf5af2', 'rgba(191,90,242,.2)'],
+    [/強烈季候風/, '#5e5ce6', 'rgba(94,92,230,.2)'],
+    [/霜凍/, '#64d2ff', 'rgba(100,210,255,.18)'],
+    [/火災危險/, '#ffd60a', 'rgba(255,214,10,.18)'],
+    [/山泥傾瀉/, '#c9a227', 'rgba(201,162,39,.2)'],
+    [/水浸/, '#32d74b', 'rgba(50,215,75,.18)']
+  ];
+
+  // warningMessage 實測係「字串」，但規格上可為陣列 —— 兩種都要吃
+  function toList(v) {
+    if (Object.prototype.toString.call(v) === '[object Array]') {
+      var out = [];
+      for (var i = 0; i < v.length; i++) {
+        if (v[i] && String(v[i]).replace(/\s/g, '')) out.push(String(v[i]));
+      }
+      return out;
+    }
+    if (typeof v === 'string' && v.replace(/\s/g, '')) return [v];
+    return [];
+  }
+
+  function renderWarnings(raw) {
+    var list = toList(raw);
+    if (!list.length) {
+      el.warn.className = '';
+      el.warnText.textContent = '';
+      if (el.warnDetail) el.warnDetail.textContent = '';
+      document.body.classList.remove('wd');
+      return;
+    }
+
+    var color = '#ff5a5a', bg = 'rgba(255,90,90,.2)', i, k;
+    for (i = 0; i < list.length; i++) {
+      var hit = null;
+      for (k = 0; k < RULES.length; k++) {
+        if (RULES[k][0].test(list[i])) { hit = RULES[k]; break; }
+      }
+      if (hit) { color = hit[1]; bg = hit[2]; break; }
+    }
+
+    var parts = [];
+    for (i = 0; i < list.length; i++) {
+      parts.push(list[i].replace(/[（(][^）)]*[）)]\s*$/, '').replace(/\s+/g, ' ').replace(/^\s|\s$/g, ''));
+    }
+
+    el.warnText.textContent = '⚠ ' + parts.join('　｜　');
+    el.warn.style.borderLeftColor = color;
+    el.warn.style.background = 'linear-gradient(90deg,' + bg + ' 0%,rgba(255,255,255,.035) 78%)';
+    el.warn.className = 'on';
+    renderWarnDetail();
+  }
+
+  /* ---------------------------------------------------------
+     警告詳情：天文台 warningInfo 嘅段落。收到就自動展開成一小塊，
+     唔需要任何按鍵（電視遙控按鍵已經用盡），寧願資訊自己走出嚟。
+     --------------------------------------------------------- */
+  function renderWarnDetail() {
+    if (!el.warnDetail) return;
+    var on = el.warn.className.indexOf('on') >= 0;
+    var list = (state.warnInfo && state.warnInfo.length) ? state.warnInfo : [];
+
+    if (!on || !list.length) {
+      el.warnDetail.textContent = '';
+      if (el.warn.className.indexOf('expanded') >= 0) {
+        el.warn.className = el.warn.className.replace(/\s*expanded/g, '');
+      }
+      document.body.classList.remove('wd');
+      return;
+    }
+
+    var parts = [], i;
+    for (i = 0; i < list.length; i++) {
+      var item = list[i];
+      var head = item.name ? item.name + '：' : '';
+      parts.push(head + item.lines.join('；'));
+    }
+    el.warnDetail.textContent = parts.join('\n');
+    if (el.warn.className.indexOf('expanded') < 0) el.warn.className += ' expanded';
+    document.body.classList.add('wd');
+  }
+
+  // warnsum：警告代號 → 名稱（例如 WCOLD → 寒冷天氣警告）
+  function applyWarnsum(d) {
+    var m = {}, k;
+    if (d && typeof d === 'object') {
+      for (k in d) {
+        if (d.hasOwnProperty(k) && d[k]) m[k] = d[k].name || k;
+      }
+    }
+    state.warnNames = m;
+  }
+
+  function applyWarnInfo(d) {
+    var parts = [], i, j;
+    if (d && d.details && d.details.length) {
+      for (i = 0; i < d.details.length; i++) {
+        var det = d.details[i];
+        var c = det.contents;
+        var lines = [];
+        if (Object.prototype.toString.call(c) === '[object Array]') {
+          for (j = 0; j < c.length; j++) {
+            if (c[j] && String(c[j]).replace(/\s/g, '')) lines.push(String(c[j]));
+          }
+        } else if (c) {
+          lines.push(String(c));
+        }
+        if (lines.length) {
+          var code = det.warningStatementCode || '';
+          parts.push({ code: code, name: state.warnNames[code] || code, lines: lines });
+        }
+      }
+    }
+    state.warnInfo = parts;
+    renderWarnDetail();
+  }
+
+  /* ---------------------------------------------------------
+     空氣質素健康指數（AQHI 1–10+，數字越細越好）
+     --------------------------------------------------------- */
+  function applyAqhi(list) {
+    if (Object.prototype.toString.call(list) !== '[object Array]') return;
+    state.aqhiList = list;
+    renderAqhi();
+  }
+
+  function isRoadside(st) {
+    return st === 'Causeway Bay' || st === 'Central' || st === 'Mong Kok';
+  }
+
+  function renderAqhi() {
+    if (!el.aqhi) return;
+    var list = state.aqhiList;
+
+    if (!list || !list.length) {
+      el.aqhi.textContent = '—';
+      el.aqhi.style.color = '';
+      return;
+    }
+
+    var name = state.stations[state.idx] ? state.stations[state.idx].place : '';
+    var want = AQHI_MAP[name];
+    var rec = null, i, v;
+
+    if (want) {
+      for (i = 0; i < list.length; i++) {
+        if (list[i].station === want) { rec = list[i]; break; }
+      }
+    }
+
+    if (!rec) {
+      // 冇對應站就報全港一般站範圍，唔會硬套一個唔屬於佢嘅數字
+      var lo = 99, hi = -1;
+      for (i = 0; i < list.length; i++) {
+        if (isRoadside(list[i].station)) continue;
+        v = Number(list[i].aqhi);
+        if (!isFinite(v)) continue;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+      el.aqhi.textContent = (hi < 0) ? '—' : (lo === hi ? String(lo) : (lo + '–' + hi));
+      el.aqhi.style.color = '';
+      return;
+    }
+
+    v = Number(rec.aqhi);
+    var risk = RISK_TC[rec.health_risk] || rec.health_risk || '';
+    el.aqhi.textContent = (isFinite(v) ? String(v) : '—') + (risk ? ' ' + risk : '');
+    el.aqhi.style.color = RISK_COLOR[rec.health_risk] || '';
+  }
+
+  /* =========================================================
+     分區條
+     ========================================================= */
+  var stripSig = '';
+
+  function renderStrip() {
+    var sig = [];
+    for (var i = 0; i < state.stations.length; i++) sig.push(state.stations[i].place);
+    sig = sig.join('|');
+
+    // 站名序列無變（絕大多數刷新都係咁）→ 只改溫度文字、唔重建節點。
+    // 否則每 10 分鐘一次全條 27 格重繪，電視上會有肉眼可見嘅閃。
+    if (sig === stripSig && el.strip.children.length === state.stations.length) {
+      for (var j = 0; j < state.stations.length; j++) {
+        var ct = el.strip.children[j].lastChild;
+        if (!ct) continue;
+        var v = fmtT(state.stations[j].value);
+        ct.textContent = v === '--' ? '--' : v + '°';
+      }
+      return;
+    }
+    stripSig = sig;
+
+    var frag = document.createDocumentFragment();
+    for (var k = 0; k < state.stations.length; k++) {
+      var s = state.stations[k];
+      var c = document.createElement('div');
+      c.className = 'chip';
+      var n = document.createElement('span');
+      n.textContent = s.place;
+      var t = document.createElement('span');
+      t.className = 'ct';
+      var tv = fmtT(s.value);
+      t.textContent = tv === '--' ? '--' : tv + '°';
+      c.appendChild(n);
+      c.appendChild(t);
+      frag.appendChild(c);
+    }
+    el.strip.textContent = '';
+    el.strip.appendChild(frag);
+  }
+
+  function centerChip() {
+    var node = el.strip.children[state.idx];
+    if (!node) return;
+    var max = el.strip.scrollWidth - el.stripWrap.clientWidth;
+    if (max < 0) max = 0;
+    var x = node.offsetLeft + node.offsetWidth / 2 - el.stripWrap.clientWidth / 2;
+    if (x < 0) x = 0;
+    if (x > max) x = max;
+    el.strip.style.webkitTransform = 'translateX(' + (-x) + 'px)';
+    el.strip.style.transform = 'translateX(' + (-x) + 'px)';
+  }
+
+  function renderNow() {
+    var s = state.stations[state.idx];
+    if (!s) return;
+    el.place.textContent = s.place;
+    el.temp.textContent = fmtT(s.value);
+    var chips = el.strip.children;
+    for (var i = 0; i < chips.length; i++) {
+      if (i === state.idx) chips[i].className = 'chip active';
+      else chips[i].className = 'chip';
+    }
+    centerChip();
+    renderAqhi();   // AQHI 跟住當前選中嘅區走
+  }
+
+  function indexOfPlace(name) {
+    if (!name) return -1;
+    for (var i = 0; i < state.stations.length; i++) {
+      if (state.stations[i].place === name) return i;
+    }
+    return -1;
+  }
+
+  function applyPlaceByName(name) {
+    var i = indexOfPlace(name);
+    if (i < 0) return false;
+    state.idx = i;
+    if (state.pickerOpen) state.pickerIdx = i + 1;
+    renderNow();
+    return true;
+  }
+
+  function step(dir) {
+    var n = state.stations.length;
+    if (!n) return;
+    state.idx = (state.idx + dir + n) % n;
+    renderNow();
+    // 手動切區 = 轉為手動模式
+    pref.manual = true;
+    pref.place = state.stations[state.idx].place;
+    // 清掉「待套用」站名。唔清嘅話，10 分鐘後自動刷新會用 pendingPlace
+    // 蓋過用戶啱啱揀嘅區，畫面會突然跳返去自動定位嗰個站。
+    pendingPlace = '';
+    setGeoTag('手動 · ' + pref.place, 'manual');
+    savePref();
+    saveCacheSoon();
+  }
+
+  /* =========================================================
+     地區選擇器：第 0 格是「自動定位」，之後是 27 個站
+     ========================================================= */
+  var PK_COLS = 6;
+
+  function totalCells() { return state.stations.length + 1; }
+
+  function cellToPlace(i) {
+    if (i <= 0) return '';
+    var s = state.stations[i - 1];
+    return s ? s.place : '';
+  }
+
+  function pkSubText() {
+    if (state.pickerIdx === 0) {
+      el.pkSub.textContent = '共 ' + state.stations.length + ' 個觀測站　·　自動定位';
+      return;
+    }
+    var s = state.stations[state.pickerIdx - 1];
+    el.pkSub.textContent = '共 ' + state.stations.length + ' 個觀測站' +
+      (s ? '　·　' + s.place + ' ' + fmtT(s.value) + '°' : '');
+  }
+
+  function renderPicker() {
+    var frag = document.createDocumentFragment();
+    var i;
+
+    // 第 0 格：自動定位
+    var auto = document.createElement('div');
+    auto.className = 'pk-cell auto' +
+      (pref.manual ? '' : ' cur') +
+      (state.pickerIdx === 0 ? ' focus' : '');
+    var an = document.createElement('div');
+    an.className = 'n';
+    an.textContent = '\uD83C\uDF10 自動定位';
+    var av = document.createElement('div');
+    av.className = 'v';
+    av.textContent = pref.manual ? '按 OK 啟用' : '使用中';
+    auto.appendChild(an);
+    auto.appendChild(av);
+    frag.appendChild(auto);
+
+    for (i = 0; i < state.stations.length; i++) {
+      var s = state.stations[i];
+      var c = document.createElement('div');
+      c.className = 'pk-cell' +
+        (i === state.idx && pref.manual ? ' cur' : '') +
+        (state.pickerIdx === i + 1 ? ' focus' : '');
+
+      var n = document.createElement('div');
+      n.className = 'n';
+      n.textContent = s.place;
+
+      var v = document.createElement('div');
+      v.className = 'v';
+      v.textContent = fmtT(s.value) + '°';
+
+      c.appendChild(n);
+      c.appendChild(v);
+      frag.appendChild(c);
+    }
+
+    el.pkGrid.textContent = '';
+    el.pkGrid.appendChild(frag);
+    pkSubText();
+  }
+
+  // 通知 APK 殼的 Java 側：面板是否開着（Java 靠它決定 BACK 鍵要關面板還是退出）
+  function notifyNative() {
+    try {
+      if (window.AndroidTV && window.AndroidTV.setPicker) {
+        window.AndroidTV.setPicker(state.pickerOpen ? 1 : 0);
+      }
+    } catch (err) { /* 非 APK 環境，忽略 */ }
+  }
+
+  function openPicker() {
+    if (!state.stations.length) return;
+    state.pickerIdx = pref.manual ? state.idx + 1 : 0;
+    state.pickerOpen = true;
+    renderPicker();
+    el.picker.className = 'on';
+    notifyNative();
+  }
+
+  function closePicker(apply) {
+    if (apply) {
+      if (state.pickerIdx === 0) {
+        // 回到自動定位
+        pref.manual = false;
+        pref.place = '';
+        pendingPlace = '';
+        savePrefNow();
+        if (geoCache && !geoCache.foreign && geoCache.station) {
+          applyGeo(geoCache);
+        } else {
+          ipLocate(true);
+        }
+      } else {
+        var s = state.stations[state.pickerIdx - 1];
+        if (s) {
+          state.idx = state.pickerIdx - 1;
+          pref.manual = true;
+          pref.place = s.place;
+          pendingPlace = '';
+          setGeoTag('手動 · ' + s.place, 'manual');
+          savePrefNow();
+          renderNow();
+          saveCache();
+        }
+      }
+    }
+    state.pickerOpen = false;
+    el.picker.className = '';
+    notifyNative();
+  }
+
+  function pickerMove(cmd) {
+    var n = totalCells();
+    if (n <= 1) return;
+    var i = state.pickerIdx;
+    if (cmd === 'LEFT') i -= 1;
+    else if (cmd === 'RIGHT') i += 1;
+    else if (cmd === 'UP') i -= PK_COLS;
+    else if (cmd === 'DOWN') i += PK_COLS;
+
+    if (i < 0) i = 0;
+    if (i > n - 1) i = n - 1;
+    if (i === state.pickerIdx) return;
+
+    state.pickerIdx = i;
+    var cells = el.pkGrid.children;
+    // 只重設 focus，保留 cur / auto 樣式
+    for (var j = 0; j < cells.length; j++) {
+      var cls = cells[j].className.replace(/\s*focus/g, '');
+      cells[j].className = cls + (j === i ? ' focus' : '');
+    }
+    pkSubText();
+  }
+
+  /* =========================================================
+     預報卡
+     ========================================================= */
+  var daysSig = '';
+
+  function renderDays() {
+    // dayCount = 0 代表「九日溫度走勢」視圖
+    if (state.dayCount === 0) {
+      if (document.body.classList) document.body.classList.add('view-chart');
+      el.fcTitle.textContent = '九日溫度走勢';
+      renderChart();
+      return;
+    }
+    if (document.body.classList) document.body.classList.remove('view-chart');
+
+    var n = state.dayCount;
+    var list = state.forecast.slice(0, n);
+    var todayStr = ymd(new Date());
+
+    el.fcTitle.textContent = '未來 ' + n + ' 天天氣預報';   // 要先設，否則由圖切回時標題會殘留
+
+    var keys = [];
+    for (var q = 0; q < list.length; q++) {
+      var ff = list[q];
+      keys.push((ff.forecastDate || '') + '/' +
+        (ff.ForecastIcon || ff.forecastIcon || '') + '/' +
+        (ff.forecastMaxtemp ? ff.forecastMaxtemp.value : '') + '/' +
+        (ff.forecastMintemp ? ff.forecastMintemp.value : '') + '/' +
+        (ff.PSR || ''));
+    }
+    var sig = todayStr + '#' + n + '#' + keys.join('|');
+    if (sig === daysSig) return;   // 預報內容無變 → 唔重建，避免每次刷新閃一下
+    daysSig = sig;
+
+    el.days.setAttribute('data-n', String(n));
+
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < list.length; i++) {
+      var f = list[i];
+      var card = document.createElement('div');
+      card.className = 'day' + (f.forecastDate === todayStr ? ' today' : '');
+
+      var w = document.createElement('div');
+      w.className = 'd-w';
+      w.textContent = String(f.week || '').replace('星期', '週');
+
+      var d = document.createElement('div');
+      d.className = 'd-d';
+      var ds = String(f.forecastDate || '');
+      d.textContent = ds.length === 8 ? ds.substring(4, 6) + '/' + ds.substring(6, 8) : '';
+
+      var img = document.createElement('img');
+      img.className = 'd-i';
+      img.alt = '';
+      // 實測欄位係 ForecastIcon（大寫 F），細楷喺舊版文件出現過，兩種都試
+      var iconNo = f.ForecastIcon || f.forecastIcon;
+      if (iconNo !== undefined && iconNo !== null && iconNo !== '') {
+        img.src = ICON_BASE + iconNo + '.png';
+        img.onerror = (function (im) {
+          return function () { im.style.visibility = 'hidden'; };
+        })(img);
+      } else {
+        img.style.visibility = 'hidden';
+      }
+
+      var t = document.createElement('div');
+      t.className = 'd-t';
+      var maxT = f.forecastMaxtemp ? f.forecastMaxtemp.value : '--';
+      var minT = f.forecastMintemp ? f.forecastMintemp.value : '--';
+      t.textContent = fmtT(maxT) + '° ';
+      var sp = document.createElement('span');
+      sp.textContent = '/ ' + fmtT(minT) + '°';
+      t.appendChild(sp);
+
+      var p = document.createElement('div');
+      p.className = 'd-p';
+      var psrMap = { '高': '高', '中': '中', '低': '低', High: '高', Medium: '中', Low: '低' };
+      p.textContent = psrMap[f.PSR] ? '雨 ' + psrMap[f.PSR] : '';
+
+      card.appendChild(w);
+      card.appendChild(d);
+      card.appendChild(img);
+      card.appendChild(t);
+      card.appendChild(p);
+      frag.appendChild(card);
+    }
+
+    el.days.textContent = '';
+    el.days.appendChild(frag);
+  }
+
+  function renderView() {
+    if (state.dayCount === 0) {
+      document.body.classList.add('view-chart');
+      el.fcTitle.textContent = '九日溫度走勢';   // 由 9 天轉入圖表時，renderDays 唔會再跑，要在此設標題
+      renderChart();
+    } else {
+      document.body.classList.remove('view-chart');
+      renderDays();
+    }
+    // 告訴 APK 殼：唔喺 5 天模式時，BACK 要交返頁面（先退回 5 天），唔好直接退出 App
+    try {
+      if (window.AndroidTV && window.AndroidTV.setView) window.AndroidTV.setView(state.dayCount);
+    } catch (e) { /* 殼未就緒 */ }
+  }
+
+  function toggleDays() {
+    // 三檔循環：5 天 → 9 天 → 溫度走勢 → 5 天
+    state.dayCount = (state.dayCount === 5) ? 9 : ((state.dayCount === 9) ? 0 : 5);
+    renderView();
+  }
+
+  /* =========================================================
+     九日溫度走勢圖（純 SVG，零外部依賴）
+     ========================================================= */
+  function renderChart() {
+    if (!el.chart) return;
+    var list = state.forecast.slice(0, 9);
+    if (!list.length) {
+      el.chart.innerHTML = '<div style="padding:2vh .4vw;color:#7f96b5;font-size:1.2rem">暫無預報資料</div>';
+      return;
+    }
+
+    var W = el.chart.clientWidth || 940;
+    var H = el.chart.clientHeight || 400;
+    var padL = Math.round(W * 0.055), padR = Math.round(W * 0.028);
+    var padT = Math.round(H * 0.17), padB = Math.round(H * 0.19);
+    var iw = W - padL - padR, ih = H - padT - padB;
+    if (iw < 60 || ih < 40) { el.chart.innerHTML = ''; return; }
+
+    var n = list.length, i, f, v;
+    var maxs = [], mins = [], all = [];
+    for (i = 0; i < n; i++) {
+      f = list[i];
+      v = f.forecastMaxtemp ? Number(f.forecastMaxtemp.value) : NaN;
+      maxs.push(isFinite(v) ? v : null);
+      if (isFinite(v)) all.push(v);
+
+      v = f.forecastMintemp ? Number(f.forecastMintemp.value) : NaN;
+      mins.push(isFinite(v) ? v : null);
+      if (isFinite(v)) all.push(v);
+    }
+    if (!all.length) { el.chart.innerHTML = ''; return; }
+
+    var lo = Math.min.apply(null, all) - 2;
+    var hi = Math.max.apply(null, all) + 2;
+    if (hi - lo < 8) { var mid = (hi + lo) / 2; lo = mid - 4; hi = mid + 4; }
+
+    function X(k) { return (n === 1) ? (padL + iw / 2) : (padL + k * iw / (n - 1)); }
+    function Y(t) { return padT + (hi - t) * ih / (hi - lo); }
+
+    var fs = Math.max(13, Math.round(H * 0.043));
+    var dot = Math.max(3, Math.round(H * 0.011));
+    var lw = Math.max(2, Math.round(H * 0.008));
+    var o = [];
+
+    o.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H +
+      '" viewBox="0 0 ' + W + ' ' + H + '">');
+
+    // 溫差帶漸變：由最高溫（暖橙）漸到最低溫（冷藍）
+    o.push('<defs><linearGradient id="tband" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#ff9f6b" stop-opacity=".26"/>' +
+      '<stop offset="1" stop-color="#64d2ff" stop-opacity=".22"/>' +
+      '</linearGradient></defs>');
+
+    // 橫向參考線 + 左側溫度刻度
+    var steps = 4, s, gv, gy;
+    band(maxs, mins);
+    for (s = 0; s <= steps; s++) {
+      gv = lo + (hi - lo) * s / steps;
+      gy = Y(gv);
+      o.push('<line x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy +
+        '" stroke="rgba(255,255,255,.10)" stroke-width="1"/>');
+      o.push('<text x="' + (padL - 10) + '" y="' + (gy + fs * 0.36) + '" fill="#6f86a4" font-size="' +
+        fs + '" text-anchor="end">' + Math.round(gv) + '°</text>');
+    }
+
+    // X 軸：日期 + 星期
+    for (i = 0; i < n; i++) {
+      var ds = String(list[i].forecastDate || '');
+      var lbl = (ds.length === 8) ? (Number(ds.substring(4, 6)) + '/' + Number(ds.substring(6, 8))) : '';
+      var wk = String(list[i].week || '').replace('星期', '週');
+      if (lbl) {
+        o.push('<text x="' + X(i) + '" y="' + (H - padB + fs * 1.7) + '" fill="#9ab0cc" font-size="' +
+          fs + '" text-anchor="middle">' + lbl + '</text>');
+      }
+      if (wk) {
+        o.push('<text x="' + X(i) + '" y="' + (H - padB + fs * 3.3) + '" fill="#6f86a4" font-size="' +
+          Math.round(fs * 0.88) + '" text-anchor="middle">' + wk + '</text>');
+      }
+    }
+
+    // 溫差帶（先畫，做折線的底）
+    function band(topArr, botArr) {
+      var top = [], bot = [], k;
+      for (k = 0; k < n; k++) {
+        if (topArr[k] === null || botArr[k] === null) continue;
+        top.push(X(k) + ',' + Y(topArr[k]));
+      }
+      for (k = n - 1; k >= 0; k--) {
+        if (topArr[k] === null || botArr[k] === null) continue;
+        bot.push(X(k) + ',' + Y(botArr[k]));
+      }
+      if (top.length < 2) return;
+      o.push('<polygon fill="url(#tband)" stroke="none" points="' + top.concat(bot).join(' ') + '"/>');
+    }
+
+    // 折線
+    function poly(arr, color) {
+      var pts = [], k;
+      for (k = 0; k < arr.length; k++) {
+        if (arr[k] === null) continue;
+        pts.push(X(k) + ',' + Y(arr[k]));
+      }
+      if (pts.length < 2) return;
+      o.push('<polyline fill="none" stroke="' + color + '" stroke-width="' + lw +
+        '" stroke-linecap="round" stroke-linejoin="round" points="' + pts.join(' ') + '"/>');
+    }
+    poly(maxs, '#ff9f6b');
+    poly(mins, '#64d2ff');
+
+    // 資料點 + 數值（首末點向內對齊，避免同 y 軸刻度／畫面邊緣打架）
+    for (i = 0; i < n; i++) {
+      var tanch = (i === 0) ? 'start' : ((i === n - 1) ? 'end' : 'middle');
+      var tx = X(i) + ((i === 0) ? (dot + 4) : ((i === n - 1) ? -(dot + 4) : 0));
+      if (maxs[i] !== null) {
+        o.push('<circle cx="' + X(i) + '" cy="' + Y(maxs[i]) + '" r="' + dot + '" fill="#ff9f6b"/>');
+        o.push('<text x="' + tx + '" y="' + (Y(maxs[i]) - fs * 0.9) + '" fill="#ffc79a" font-size="' +
+          fs + '" font-weight="700" text-anchor="' + tanch + '">' + Math.round(maxs[i]) + '°</text>');
+      }
+      if (mins[i] !== null) {
+        o.push('<circle cx="' + X(i) + '" cy="' + Y(mins[i]) + '" r="' + dot + '" fill="#64d2ff"/>');
+        o.push('<text x="' + tx + '" y="' + (Y(mins[i]) + fs * 1.55) + '" fill="#a8e4ff" font-size="' +
+          fs + '" font-weight="700" text-anchor="' + tanch + '">' + Math.round(mins[i]) + '°</text>');
+      }
+    }
+
+    // 圖例（按字級縮放，避免窄屏跑出畫面）
+    var lx = W - padR;
+    var ly = padT * 0.2;
+    var lfs = Math.round(fs * 0.9);
+    var lr = Math.max(9, Math.round(fs * 0.65));
+    o.push('<rect x="' + (lx - Math.round(fs * 8.9)) + '" y="' + ly + '" width="' + lr + '" height="' + lr +
+      '" fill="#ff9f6b"/>');
+    o.push('<text x="' + (lx - Math.round(fs * 8)) + '" y="' + (ly + lfs * 0.92) + '" fill="#c9d6e6" font-size="' +
+      lfs + '">最高</text>');
+    o.push('<rect x="' + (lx - Math.round(fs * 4.55)) + '" y="' + ly + '" width="' + lr + '" height="' + lr +
+      '" fill="#64d2ff"/>');
+    o.push('<text x="' + (lx - Math.round(fs * 3.65)) + '" y="' + (ly + lfs * 0.92) + '" fill="#c9d6e6" font-size="' +
+      lfs + '">最低</text>');
+
+    o.push('</svg>');
+    el.chart.innerHTML = o.join('');
+  }
+
+  /* =========================================================
+     應用資料
+     ========================================================= */
+  function wantedPlace() {
+    if (pendingPlace) return pendingPlace;
+    if (pref.manual && pref.place) return pref.place;
+    if (geoCache && geoCache.station) return geoCache.station;
+    if (state.stations[state.idx]) return state.stations[state.idx].place;
+    return '';
+  }
+
+  function applyCurrent(d) {
+    if (d && d.temperature && d.temperature.data && d.temperature.data.length) {
+      state.stations = d.temperature.data;
+      var want = wantedPlace();
+      var found = indexOfPlace(want);
+      if (found < 0) found = indexOfPlace('香港天文台');
+      state.idx = found >= 0 ? found : 0;
+      pendingPlace = '';   // 已套用過就清，之後刷新改由 pref / geoCache 決定
+
+      renderStrip();
+      renderNow();
+      if (state.pickerOpen) {
+        // 面板開着時唔可以重設光標，否則自動刷新會把用戶正在揀嘅格彈走
+        var maxCell = totalCells() - 1;
+        if (state.pickerIdx > maxCell) state.pickerIdx = maxCell;
+        if (state.pickerIdx < 0) state.pickerIdx = 0;
+        renderPicker();
+      }
+    }
+
+    if (d && d.humidity && d.humidity.data && d.humidity.data.length) {
+      var hu = d.humidity.data, pick = hu[0];
+      for (var a = 0; a < hu.length; a++) {
+        if (hu[a].place === '香港天文台') { pick = hu[a]; break; }
+      }
+      var hv = fmtT(pick.value);
+      el.hum.textContent = hv === '--' ? '—' : hv + '%';
+    }
+
+    if (d && d.uvindex && d.uvindex.data && d.uvindex.data.length) {
+      var uv = d.uvindex.data, up = uv[0];
+      for (var b = 0; b < uv.length; b++) {
+        if (uv[b].place === '京士柏') { up = uv[b]; break; }
+      }
+      var uvV = fmtT(up.value);
+      el.uv.textContent = uvV === '--' ? '—' : (uvV + (up.desc ? ' ' + up.desc : ''));
+    } else {
+      el.uv.textContent = '—';
+    }
+
+    // icon 實測係數字（例如 50），唔係陣列
+    var iconNo = null;
+    if (d) {
+      if (Object.prototype.toString.call(d.icon) === '[object Array]') iconNo = d.icon[0];
+      else iconNo = d.icon;
+    }
+    if (iconNo !== undefined && iconNo !== null && iconNo !== '') {
+      var im = el.curIcon;
+      im.onerror = function () { im.style.display = 'none'; };
+      im.src = ICON_BASE + iconNo + '.png';
+      im.style.display = 'block';
+    }
+
+    if (d && d.updateTime) {
+      var dt = parseTime(d.updateTime);
+      if (dt) state.dataTime = dt;
+    }
+
+    if (d) renderWarnings(d.warningMessage);
+  }
+
+  function applyFlw(d) {
+    el.descGen.textContent = (d && d.generalSituation) || '';
+    var parts = [];
+    if (d && d.forecastPeriod && d.forecastDesc) parts.push(d.forecastPeriod + '：' + d.forecastDesc);
+    else if (d && d.forecastDesc) parts.push(d.forecastDesc);
+    el.descText.textContent = parts.join('') || '暫無預報內容';
+    el.descOut.textContent = (d && d.outlook) ? '展望：' + d.outlook : '';
+    if (d && d.updateTime) {
+      var t = parseTime(d.updateTime);
+      if (t) state.dataTime = t;
+    }
+  }
+
+  function applyFnd(d) {
+    if (d && d.weatherForecast && d.weatherForecast.length) {
+      state.forecast = d.weatherForecast;
+      renderView();
+    }
+  }
+
+  /* =========================================================
+     狀態列 / 快取
+     ========================================================= */
+  function showStale(msg) {
+    if (!msg) { el.stale.className = ''; el.stale.textContent = ''; return; }
+    el.stale.textContent = msg + '　';
+    el.stale.className = 'on';
+  }
+
+  function updateFooter() {
+    var t = state.dataTime || state.lastOkAt;
+    el.upd.textContent = '資料時間 ' + (t ? hhmm(t) : '—');
+  }
+
+  function saveCache() {
+    try {
+      lsSet(CACHE_KEY, JSON.stringify({
+        t: Date.now(),
+        stations: state.stations,
+        idx: state.idx,
+        forecast: state.forecast,
+        gen: el.descGen.textContent,
+        desc: el.descText.textContent,
+        out: el.descOut.textContent,
+        hum: el.hum.textContent,
+        uv: el.uv.textContent,
+        warn: el.warn.className === 'on' ? el.warnText.textContent : '',
+        aqhi: state.aqhiList,
+        warnInfo: state.warnInfo
+      }));
+    } catch (e) { /* 資料過大或 storage 關閉 */ }
+  }
+
+  // 長按連續切區時避免每步都序列化整份資料
+  var cacheTimer = null;
+  function saveCacheSoon() {
+    if (cacheTimer) clearTimeout(cacheTimer);
+    cacheTimer = setTimeout(saveCache, 700);
+  }
+
+  function restoreCache() {
+    var raw = lsGet(CACHE_KEY);
+    if (!raw) return false;
+    var c;
+    try { c = JSON.parse(raw); } catch (e) { return false; }
+    if (!c || !c.stations || !c.stations.length) return false;
+    if (Date.now() - c.t > 86400000) return false;
+
+    state.stations = c.stations;
+    state.idx = Math.min(c.idx || 0, c.stations.length - 1);
+
+    var want = wantedPlace();
+    var found = indexOfPlace(want);
+    if (found >= 0) state.idx = found;
+
+    state.forecast = c.forecast || [];
+    state.aqhiList = c.aqhi || null;
+    state.warnInfo = c.warnInfo || [];
+    el.descGen.textContent = c.gen || '';
+    el.descText.textContent = c.desc || '';
+    el.descOut.textContent = c.out || '';
+    el.hum.textContent = c.hum || '—';
+    el.uv.textContent = c.uv || '—';
+    if (c.warn) { el.warnText.textContent = c.warn; el.warn.className = 'on'; }
+
+    renderStrip();
+    renderNow();
+    renderView();
+    renderWarnDetail();
+
+    state.lastOkAt = new Date(c.t);
+    updateFooter();
+    showStale('顯示 ' + hhmm(new Date(c.t)) + ' 快取');
+    return true;
+  }
+
+  /* =========================================================
+     主載入
+     ========================================================= */
+  var refreshTimer = null;
+
+  function schedule(ms) {
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(function () { load(); }, ms);
+  }
+
+  function load() {
+    // busy 時重按 MENU 也要有反饋，否則用戶以為卡死
+    if (state.busy) { el.upd.textContent = '更新中…'; return; }
+    state.busy = true;
+    el.upd.textContent = '更新中…';
+
+    settleAll([
+      xhrJson(weatherUrl('rhrread'), 9000),
+      xhrJson(weatherUrl('flw'), 9000),
+      xhrJson(weatherUrl('fnd'), 9000),
+      xhrJson(weatherUrl('warnsum'), 9000),
+      xhrJson(weatherUrl('warningInfo'), 9000),
+      xhrJson(AQHI_URL, 9000)
+    ]).then(function (res) {
+      // 關鍵：整段包 try/finally。任何一次渲染異常若把 state.busy 卡成 true，
+      // 之後所有 load() 都會在開頭 return，畫面就永遠不再更新（只能重開 App）。
+      try {
+        var ok = 0;
+        if (res[0].ok) { ok++; applyCurrent(res[0].value); }
+        if (res[1].ok) { ok++; applyFlw(res[1].value); }
+        if (res[2].ok) { ok++; applyFnd(res[2].value); }
+        // 附加資料：失敗唔算核心失敗，靜默降級
+        if (res[3].ok) { applyWarnsum(res[3].value); }
+        if (res[4].ok) { applyWarnInfo(res[4].value); }
+        if (res[5].ok) { applyAqhi(res[5].value); }
+
+        if (ok === 0) {
+          state.retry = Math.min(state.retry + 1, 5);
+          var delay = Math.min(60000 * Math.pow(2, state.retry - 1), 300000);
+          showStale('連線失敗 · ' + Math.round(delay / 1000) + ' 秒後重試');
+          if (!state.stations.length) {
+            el.descText.textContent = '無法連接香港天文台，請檢查電視網絡連線。';
+          }
+          schedule(delay);
+          return;
+        }
+
+        state.lastOkAt = new Date();
+        state.retry = 0;
+        updateFooter();
+        showStale(ok < 3 ? '部分資料未更新' : '');
+        saveCache();
+        schedule(REFRESH_MS);
+      } catch (e) {
+        showStale('資料顯示出錯 · 稍後重試');
+        schedule(60000);
+      } finally {
+        state.busy = false;
+      }
+    }, function () {
+      state.busy = false;
+      schedule(60000);
+    });
+  }
+
+  /* =========================================================
+     按鍵
+     ========================================================= */
+  var KEYMAP = {
+    LEFT: ['ArrowLeft', 37, 21, 284],
+    RIGHT: ['ArrowRight', 39, 22, 285],
+    UP: ['ArrowUp', 38, 19, 166, 282],
+    DOWN: ['ArrowDown', 40, 20, 167, 283],
+    OK: ['Enter', 'NumpadEnter', 'Select', 13, 23, 66, 96, 160],
+    BACK: ['Escape', 'GoBack', 'BrowserBack', 27, 4, 111, 461, 10009],
+    MENU: ['ContextMenu', 'Menu', 82, 108]
+  };
+
+  function keyName(e) {
+    for (var k in KEYMAP) {
+      if (!KEYMAP.hasOwnProperty(k)) continue;
+      var arr = KEYMAP[k];
+      if (e.key && arr.indexOf(e.key) >= 0) return k;
+      if (arr.indexOf(e.keyCode) >= 0) return k;
+      if (arr.indexOf(e.which) >= 0) return k;
+    }
+    return null;
+  }
+
+  var repDelay = null, repInt = null;
+
+  function stopRepeat() {
+    if (repDelay) { clearTimeout(repDelay); repDelay = null; }
+    if (repInt) { clearInterval(repInt); repInt = null; }
+    // 鬆手即把待寫的選擇落盤，避免「揀完即刻關機」丟失
+    if (prefTimer) savePrefNow();
+  }
+
+  function startRepeat(fn) {
+    stopRepeat();
+    repDelay = setTimeout(function () {
+      repInt = setInterval(fn, 130);
+    }, 340);
+  }
+
+  function act(cmd) {
+    pokeIdle();   // 有任何按鍵就解除閒置壓暗
+    if (state.pickerOpen) {
+      if (cmd === 'OK') { closePicker(true); return; }
+      if (cmd === 'BACK') { closePicker(false); return; }
+      if (cmd === 'MENU') { load(); return; }
+      if (cmd === 'LEFT' || cmd === 'RIGHT' || cmd === 'UP' || cmd === 'DOWN') pickerMove(cmd);
+      return;
+    }
+
+    if (cmd === 'LEFT') step(-1);
+    else if (cmd === 'RIGHT') step(1);
+    else if (cmd === 'UP' || cmd === 'DOWN') toggleDays();
+    else if (cmd === 'OK') openPicker();
+    else if (cmd === 'MENU') load();
+    else if (cmd === 'BACK' && state.dayCount !== 5) { state.dayCount = 5; renderView(); }   // 先退回 5 天再看下次
+  }
+
+  // 給 APK 殼的 Java 側呼叫
+  window.__tv = function (cmd) { stopRepeat(); act(cmd); };
+
+  window.addEventListener('keydown', function (e) {
+    var k = keyName(e);
+    if (!k) return;
+    // 面板未開且已在 5 天模式時唔攔返回鍵，等系統正常退出 App
+    if (k === 'BACK' && !state.pickerOpen && state.dayCount === 5) return;
+    // APK 殼內：MENU 由 Java 側轉發（WebView 收唔到 82/108），避免重複觸發
+    if (k === 'MENU' && window.AndroidTV) return;
+    if (e.cancelable) e.preventDefault();
+    if (e.repeat) return;
+
+    if (k === 'LEFT' || k === 'RIGHT') {
+      act(k);
+      startRepeat(function () { act(k); });
+    } else {
+      stopRepeat();
+      act(k);
+    }
+  }, false);
+
+  window.addEventListener('keyup', stopRepeat, false);
+  window.addEventListener('blur', stopRepeat, false);
+
+  var resizeTimer = null;
+  window.addEventListener('resize', function () {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      centerChip();
+      if (state.dayCount === 0) renderChart();   // 走勢圖按新尺寸重繪
+    }, 150);
+  }, false);
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && state.lastOkAt && Date.now() - state.lastOkAt.getTime() > 300000) load();
+  }, false);
+
+  window.addEventListener('online', function () {
+    if (!state.lastOkAt || Date.now() - state.lastOkAt.getTime() > 60000) load();
+  }, false);
+
+  /* =========================================================
+     啟動
+     ========================================================= */
+  readPref();
+  readGeoCache();
+  tickClock();
+  updateFooter();
+  restoreCache();
+  startAntiBurn();
+
+  // 先定位（有快取即時生效），同時開始抓天氣
+  if (pref.manual && pref.place) {
+    setGeoTag('手動 · ' + pref.place, 'manual');
+    pendingPlace = pref.place;
+  } else if (geoCache && !geoCache.foreign && geoCache.station) {
+    setGeoTag('自動定位' + (geoCache.city ? ' · ' + geoCache.city : ''), '');
+    pendingPlace = geoCache.station;
+  } else {
+    setGeoTag('定位中…', '');
+    ipLocate(true);
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

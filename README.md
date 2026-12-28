@@ -1,0 +1,122 @@
+# HK Weather TV
+
+香港天文台電視天氣 —— 給 Android TV / 電視盒子的大屏天氣板。
+
+單檔 HTML + 極簡 WebView 外殼，最低跑到 Android 5.0，全部界面只用遙控器方向鍵操作，不需要滑鼠、不需要觸控。
+
+## 為什麼做這個
+
+電視上的天氣 App 大多是手機版直接搬過去：字太細、按鈕太細、要用遙控器去點一個 20px 的目標，舊機的 WebView 又常常跑不動現代寫法。
+
+這個項目把整個版面按 1920×1080 重排（`rem` 以 `100vw/120` 等比縮放、overscan 安全區 4.4vw），然後把 JavaScript 全部壓到 ES5 —— 因為舊電視的 WebView 版本可能停在 Chrome 30–50 之間，`Promise.allSettled`、`AbortController`、CSS `grid`、`gap`、`clamp()` 這些全部不能用。
+
+## 功能
+
+- **27 個天文台觀測站**，左右鍵逐個切換，長按連發
+- **IP 自動定位**：開機即判斷你大概在哪一區，懶得選就唔用揀；也可以手動揀區並記住
+- **5 天 / 9 天預報卡**，再按一次變成**九日溫度走勢圖**（最高／最低雙線 + 溫差漸變帶）
+- **AQHI 空氣質素**：按觀測站對照最近的環保署監測站，數字帶顏色等級
+- **天氣警告自動展開全文**：有警告就顯示摘要條，下方直接展開官方全文
+- **日夜自動配色**（18:00–06:00 轉夜間色調）、**閒置 3 分鐘壓暗**防烙印
+- 15 分鐘自動更新，網絡失敗會指數退避重試
+
+## 操作
+
+| 按鍵 | 作用 |
+| --- | --- |
+| ◀ ▶ | 上一個 / 下一個觀測站（長按連發） |
+| ▲ ▼ | 三檔循環：5 天 → 9 天 → 九日走勢圖 |
+| OK | 開啟地區選擇面板（面板內：方向鍵移動、OK 選定、BACK 取消） |
+| BACK | 面板開著＝關面板；9 天／走勢圖＝退回 5 天；已在 5 天＝退出 App |
+| MENU | 立即更新 |
+
+## 兼容性
+
+- 最低 **Android 5.0（API 21）**，測試目標 Android 10（API 29/30），理論上到 14 都可用
+- JavaScript 全程 ES5：`var` / `function` / XHR + 手寫超時 / 手寫 `settleAll()` 取代 `Promise.allSettled`
+- CSS 全程 flex + `-webkit-` 前綴，用相鄰兄弟 `margin` 模擬 `gap`，不用 `grid`
+- 最低只用到 `Activity` + `WebView` 這批從 Android 5 到 14 都沒變過的 API
+
+## 資料來源
+
+| 資料 | 端點 |
+| --- | --- |
+| 即時天氣、警告摘要 | `data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread` |
+| 天氣概況 | 同上 `dataType=flw` |
+| 九日預報 | 同上 `dataType=fnd` |
+| 警告一覽 | 同上 `dataType=warnsum` |
+| 警告全文 | 同上 `dataType=warningInfo` |
+| 空氣質素 | `dashboard.data.gov.hk/api/aqhi-individual?format=json` |
+| 天氣圖示 | `www.hko.gov.hk/images/HKOWxIconOutline/` |
+| IP 定位 | `ipwho.is` → `ipapi.co` → `freeipapi.com`（只用 IP 判斷城市） |
+
+以上資料來自香港天文台及政府資料一線通（data.gov.hk）的公開數據。本項目與香港天文台無隸屬關係。
+
+## 隱私
+
+- **純唯讀**：0 個 POST、0 個上傳端點
+- **不讀 GPS**、不讀電訊商、不讀裝置識別碼
+- IP 定位只把 IP 交給上述公開服務換取「大概城市／座標」，用不到時可完全手動揀區
+- Android 權限只有 `INTERNET` 與 `ACCESS_NETWORK_STATE`
+- 外殼 dex 內只有一個外部地址：`http://localhost/`（本地 assets 映射，不出網）
+
+`android/app/src/main/res/xml/network_security_config.xml` 把所有明文 HTTP 封鎖，只放行 `localhost` / `127.0.0.1`。
+
+## 截圖
+
+主介面：左邊即時溫度、濕度、紫外線、AQHI 與官方天氣描述，右邊 5 天預報，頂部警告連全文，底部分區條。
+
+![](docs/screenshot-home.png)
+
+九日溫度走勢圖：橙線最高溫、藍線最低溫，中間漸變帶顯示每日溫差。
+
+![](docs/screenshot-chart.png)
+
+## 目錄結構
+
+```
+web/index.html                                 整個 App（單檔，所有邏輯都在這）
+android/app/src/main/kotlin/.../MainActivity.kt  Kotlin 外殼（全屏、載入 assets、轉發按鍵）
+android/app/src/main/AndroidManifest.xml
+android/app/src/main/res/                      圖示、banner、字串、network_security_config
+android/build.ps1                              從零編譯 + 簽名 + 對齊
+docs/                                          截圖
+```
+
+改介面、加功能、改 API 全部只需要改 `web/index.html`；外殼寫好之後不用碰。
+
+## 自己編譯
+
+需要：
+
+- **JDK 17**（Temurin 即可）
+- **Android SDK**：`platforms/android-30`、`build-tools/30.0.3`
+- **Kotlin 編譯器 1.9.24**（`kotlin-compiler-1.9.24.zip` 解壓即有 `bin/kotlinc.bat`）
+
+然後：
+
+```powershell
+$env:ANDROID_SDK_ROOT = "C:\Android\sdk"
+$env:JAVA_HOME        = "C:\Java\jdk-17"
+# 若 kotlinc 不在 PATH，用 -Kotlinc 指定
+pwsh ./android/build.ps1 -Kotlinc "C:\kotlin\kotlinc\bin\kotlinc.bat"
+```
+
+首次執行會自動用 `keytool` 生成一把 `hko.keystore`（密碼在腳本內，只供本機測試；正式發布請換成你自己的 keystore 並妥善保管）。產物在 `android/out/`。
+
+**不要把 `*.keystore` 上傳到倉庫**（`.gitignore` 已排除）。
+
+## 已知限制
+
+- 這是 WebView 方案，不是 Jetpack Compose 原生介面；首次啟動時間取決於電視的 WebView 冷啟動速度
+- 部分廠商 ROM（尤其國產盒子）可能改動 WebView 行為；外殼已備 `file:///android_asset/index.html` 回退路徑
+- 只在天文台有資料的觀測站範圍內有意義（香港）
+- 未在全部電視型號上實機驗證
+
+## 版本
+
+- **v1.4** — 外殼由 Java 改寫為 Kotlin（行為完全等價，HTML 零改動）
+- **v1.3** — 修走勢圖在 flex 欄內被壓成 0 高度、由 9 天轉入走勢圖標題殘留、首末點數值與刻度疊字；新增溫差漸變帶、圖例自適應、視窗變化重繪、BACK 分層退出
+- **v1.2** — 九日溫度走勢圖、AQHI 空氣質素、警告全文展開
+- **v1.1** — 修 6 個刷新／快取 bug，加日夜自動模式與閒置壓暗
+- **v1.0** — 首版

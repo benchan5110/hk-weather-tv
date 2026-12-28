@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  網絡安全策略
+  本 App 唯一需要的明文連線，是 WebView 載入內嵌頁面用的 http://localhost/
+  （由 shouldInterceptRequest 截住並回傳 assets，實際不出網）。
+  除此之外一律禁止明文，所有真實請求必須走 HTTPS。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

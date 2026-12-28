@@ -1,0 +1,17 @@
+# 編譯產物
+android/out/
+*.apk
+*.aab
+
+# 簽名檔（絕對不要上傳）
+*.keystore
+*.jks
+*.p12
+
+# IDE / 系統
+.idea/
+.gradle/
+build/
+*.iml
+.DS_Store
+Thumbs.db
