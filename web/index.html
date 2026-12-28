@@ -117,6 +117,12 @@
             -webkit-box-align:center;-webkit-align-items:center;align-items:center}
   .temp{font-size:13rem;font-weight:800;line-height:.84;letter-spacing:-.025em;white-space:nowrap}
   .temp .u{font-size:.3em;font-weight:600;color:#9ab0cc;vertical-align:super;margin-left:.12em}
+  /* 溫度升降：同上一筆成功讀數比較，唔係同預報比 */
+  .temp .trend{font-size:.135em;font-weight:800;margin-left:.22em;vertical-align:super;letter-spacing:0;
+                white-space:nowrap}
+  .temp .trend.up{color:#ff9f6b}
+  .temp .trend.down{color:#64d2ff}
+  .temp .trend.flat{color:#6f86a4}
   #curIcon{width:10rem;height:10rem;object-fit:contain;display:none;margin-left:1.6vw;
            -webkit-filter:drop-shadow(0 .4rem 1rem rgba(0,0,0,.5));
            filter:drop-shadow(0 .4rem 1rem rgba(0,0,0,.5))}
@@ -127,6 +133,8 @@
   .metric{font-size:1.58rem;color:#a9bcd6}
   .metric + .metric{margin-left:2.6vw}
   .metric b{font-size:1.5em;color:#fff;font-weight:700;margin-left:.4em}
+  /* 資料來源標註：天文台只發佈單站濕度／京士柏紫外線，唔標就會被誤當成當前選中區嘅數字 */
+  .metric .src{font-size:.6em;color:#7f96b5;margin-left:.35em;font-weight:500;letter-spacing:.02em}
 
   .desc{border-top:.14rem solid rgba(255,255,255,.1);padding-top:1.6vh;
         min-height:0;font-size:1.52rem;line-height:1.6;color:#d3e0f2;
@@ -313,13 +321,14 @@
   <main>
     <section class="now">
       <div class="temp-row">
-        <div class="temp"><span id="temp">--</span><span class="u">&deg;C</span></div>
+        <div class="temp"><span id="temp">--</span><span class="u">&deg;C</span><span class="trend" id="trend"></span></div>
         <img id="curIcon" alt="">
       </div>
       <div class="metrics">
-        <div class="metric">濕度<b id="hum">--</b></div>
-        <div class="metric">紫外線<b id="uv">--</b></div>
-        <div class="metric">空氣<b id="aqhi">--</b></div>
+        <div class="metric">濕度<b id="hum">--</b><i class="src">天文台站</i></div>
+        <div class="metric">紫外線<b id="uv">--</b><i class="src">京士柏</i></div>
+        <div class="metric">空氣<b id="aqhi">--</b><i class="src" id="aqhiSrc"></i></div>
+        <div class="metric">雨量<b id="rain">--</b><i class="src" id="rainSrc">本區</i></div>
       </div>
       <div class="desc">
         <div id="descGen">正在從香港天文台獲取最新天氣…</div>
@@ -345,7 +354,7 @@
   <footer>
     <div class="hint"><b>OK</b> 選地區　<b>&#9664; &#9654;</b> 上／下一個區　<b>&#9650; &#9660;</b> 切換天數　<b>MENU</b> 更新</div>
     <div>
-      <span id="stale"></span><span id="upd">資料時間 —</span><span class="ver">v1.3</span>
+      <span id="stale"></span><span id="upd">資料時間 —</span><span class="ver" id="verTag"></span>
     </div>
   </footer>
 </div>
@@ -391,7 +400,8 @@
 
   var API = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php';
   var ICON_BASE = 'https://www.hko.gov.hk/images/HKOWxIconOutline/pic';
-  var CACHE_KEY = 'hko_tv_v3';
+  var CACHE_KEY = 'hko_tv_v4';             // v1.5 起升 key：舊快取冇 rain / dataTime 欄位
+  var VER = '1.5';                          // 介面版本，footer 由呢個值顯示（單一來源）
   var PREF_KEY = 'hko_tv_pref';
   var GEO_KEY = 'hko_tv_geo';
   var GEO_TTL = 12 * 3600 * 1000;          // IP 定位結果快取 12 小時
@@ -442,6 +452,11 @@
     hum: document.getElementById('hum'),
     uv: document.getElementById('uv'),
     aqhi: document.getElementById('aqhi'),
+    aqhiSrc: document.getElementById('aqhiSrc'),
+    rain: document.getElementById('rain'),
+    rainSrc: document.getElementById('rainSrc'),
+    trend: document.getElementById('trend'),
+    verTag: document.getElementById('verTag'),
     descGen: document.getElementById('descGen'),
     descText: document.getElementById('descText'),
     descOut: document.getElementById('descOut'),
@@ -469,6 +484,10 @@
     retry: 0,
     lastOkAt: null,
     dataTime: null,
+    prevTemp: null,       // {place, value}：上一筆成功讀數，用嚟算當前站嘅升降
+    rainList: null,       // rainfall.data（18 個分區）
+    rainSpan: '',         // 雨量統計時段（startTime–endTime）
+    geoCountry: '',       // IP 定位得到嘅國家代碼，用嚟判斷係唔係香港
     pickerOpen: false,
     pickerIdx: 0
   };
@@ -490,6 +509,19 @@
     '跑馬地': 'Causeway Bay', '黃大仙': 'Kwun Tong', '赤柱': 'Southern',
     '觀塘': 'Kwun Tong', '深水埗': 'Sham Shui Po', '啟德跑道公園': 'Kwun Tong',
     '元朗公園': 'Yuen Long', '大美督': 'Tai Po'
+  };
+
+  // 天文台 27 個觀測站 → 天文台雨量所屬嘅行政分區（rainfall.data 用嘅 18 區名稱）
+  // 注意：站名同區名兩套系統唔同名，唔可以靠字串比對，一定要硬對應。
+  var STATION_DISTRICT = {
+    '京士柏': '油尖旺', '香港天文台': '油尖旺', '黃竹坑': '南區',
+    '打鼓嶺': '北區', '流浮山': '元朗', '大埔': '大埔', '沙田': '沙田',
+    '屯門': '屯門', '將軍澳': '西貢', '西貢': '西貢', '長洲': '離島區',
+    '赤鱲角': '離島區', '青衣': '葵青', '石崗': '元朗',
+    '荃灣可觀': '荃灣', '荃灣城門谷': '荃灣', '香港公園': '中西區',
+    '筲箕灣': '東區', '九龍城': '九龍城', '跑馬地': '灣仔',
+    '黃大仙': '黃大仙', '赤柱': '南區', '觀塘': '觀塘', '深水埗': '深水埗',
+    '啟德跑道公園': '九龍城', '元朗公園': '元朗', '大美督': '大埔'
   };
 
   var RISK_TC = {
@@ -971,6 +1003,7 @@
     if (!list || !list.length) {
       el.aqhi.textContent = '—';
       el.aqhi.style.color = '';
+      if (el.aqhiSrc) el.aqhiSrc.textContent = '';
       return;
     }
 
@@ -996,6 +1029,7 @@
       }
       el.aqhi.textContent = (hi < 0) ? '—' : (lo === hi ? String(lo) : (lo + '–' + hi));
       el.aqhi.style.color = '';
+      if (el.aqhiSrc) el.aqhiSrc.textContent = '全港';
       return;
     }
 
@@ -1003,6 +1037,61 @@
     var risk = RISK_TC[rec.health_risk] || rec.health_risk || '';
     el.aqhi.textContent = (isFinite(v) ? String(v) : '—') + (risk ? ' ' + risk : '');
     el.aqhi.style.color = RISK_COLOR[rec.health_risk] || '';
+    if (el.aqhiSrc) el.aqhiSrc.textContent = '近區';
+  }
+
+  /* =========================================================
+     雨量：跟住當前選中嘅觀測站所屬分區
+     天文台 rainfall.data 係 18 個行政分區嘅最高雨量（mm），唔係 27 個站
+     ========================================================= */
+  function renderRain() {
+    if (!el.rain) return;
+    var list = state.rainList;
+    var s = state.stations[state.idx];
+    var name = s ? s.place : '';
+    var dist = STATION_DISTRICT[name] || '';
+    var rec = null, i, v;
+
+    if (list && list.length && dist) {
+      for (i = 0; i < list.length; i++) {
+        if (list[i].place === dist) { rec = list[i]; break; }
+      }
+    }
+
+    if (!rec) {
+      el.rain.textContent = '—';
+      if (el.rainSrc) el.rainSrc.textContent = '';
+      return;
+    }
+
+    // 每項用 max 表示該區最高雨量；舊版接口可能叫 value，一併兜住
+    if (rec.max !== undefined && rec.max !== null) v = Number(rec.max);
+    else if (rec.value !== undefined && rec.value !== null) v = Number(rec.value);
+    else v = NaN;
+
+    el.rain.textContent = isFinite(v) ? (v + 'mm') : '—';
+    if (el.rainSrc) el.rainSrc.textContent = dist;
+  }
+
+  /* 溫度升降：同上一筆成功讀數比，唔係同預報比。
+     換咗站就唔顯示，否則「元朗 16° ↑2°」會被誤解成元朗自己升咗。 */
+  function renderTrend() {
+    if (!el.trend) return;
+    el.trend.textContent = '';
+    el.trend.className = 'trend';
+    var s = state.stations[state.idx];
+    var p = state.prevTemp;
+    if (!s || !p || p.place !== s.place) return;
+    var now = Number(s.value), was = Number(p.value);
+    if (!isFinite(now) || !isFinite(was)) return;
+    var d = Math.round(now - was);
+    if (d === 0) {
+      el.trend.textContent = '→';
+      el.trend.className = 'trend flat';
+    } else {
+      el.trend.textContent = (d > 0 ? '↑' : '↓') + Math.abs(d) + '°';
+      el.trend.className = 'trend ' + (d > 0 ? 'up' : 'down');
+    }
   }
 
   /* =========================================================
@@ -1071,6 +1160,8 @@
     }
     centerChip();
     renderAqhi();   // AQHI 跟住當前選中嘅區走
+    renderRain();   // 雨量跟住所屬分區
+    renderTrend();  // 溫度升降只喺同一個站之間比較
   }
 
   function indexOfPlace(name) {
@@ -1513,6 +1604,13 @@
   }
 
   function applyCurrent(d) {
+    // 雨量要先入 state，因為下面 renderNow() 會即刻讀佢畫「雨量」格
+    if (d && d.rainfall && d.rainfall.data && d.rainfall.data.length) {
+      state.rainList = d.rainfall.data;
+      state.rainSpan = (d.rainfall.startTime && d.rainfall.endTime)
+        ? (d.rainfall.startTime + '–' + d.rainfall.endTime) : '';
+    }
+
     if (d && d.temperature && d.temperature.data && d.temperature.data.length) {
       state.stations = d.temperature.data;
       var want = wantedPlace();
@@ -1571,6 +1669,12 @@
     }
 
     if (d) renderWarnings(d.warningMessage);
+
+    // 留返呢筆讀數做下次「升降箭頭」嘅基準；上面 renderNow() 已用舊基準畫過一次
+    var cur = state.stations[state.idx];
+    if (cur && isFinite(Number(cur.value))) {
+      state.prevTemp = { place: cur.place, value: Number(cur.value) };
+    }
   }
 
   function applyFlw(d) {
@@ -1621,7 +1725,10 @@
         uv: el.uv.textContent,
         warn: el.warn.className === 'on' ? el.warnText.textContent : '',
         aqhi: state.aqhiList,
-        warnInfo: state.warnInfo
+        warnInfo: state.warnInfo,
+        rain: state.rainList,
+        rainSpan: state.rainSpan,
+        dataTime: state.dataTime ? state.dataTime.getTime() : null
       }));
     } catch (e) { /* 資料過大或 storage 關閉 */ }
   }
@@ -1651,6 +1758,10 @@
     state.forecast = c.forecast || [];
     state.aqhiList = c.aqhi || null;
     state.warnInfo = c.warnInfo || [];
+    state.rainList = c.rain || null;
+    state.rainSpan = c.rainSpan || '';
+    // 唔恢復 dataTime 就會用快取寫入時間冒充資料時間，footer 會報錯時刻
+    if (c.dataTime) state.dataTime = new Date(c.dataTime);
     el.descGen.textContent = c.gen || '';
     el.descText.textContent = c.desc || '';
     el.descOut.textContent = c.out || '';
@@ -1709,6 +1820,9 @@
           state.retry = Math.min(state.retry + 1, 5);
           var delay = Math.min(60000 * Math.pow(2, state.retry - 1), 300000);
           showStale('連線失敗 · ' + Math.round(delay / 1000) + ' 秒後重試');
+          // 必須把 footer 由「更新中…」還原，否則連線一斷就永久停在「更新中…」，
+          // 用戶會以為仲在更新，其實已經放棄咗（快取畫面明明仲有資料）。
+          updateFooter();
           if (!state.stations.length) {
             el.descText.textContent = '無法連接香港天文台，請檢查電視網絡連線。';
           }
@@ -1837,6 +1951,7 @@
   /* =========================================================
      啟動
      ========================================================= */
+  if (el.verTag) el.verTag.textContent = 'v' + VER;
   readPref();
   readGeoCache();
   tickClock();
