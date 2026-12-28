@@ -1,0 +1,49 @@
+name: no-java-guard
+
+# 這個項目是 Kotlin-only。任何人（包括未來的我）推一個 .java 檔上來，
+# 這條檢查就會紅，避免「順手用 Java 加一個類」慢慢把債加回來。
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 禁止新增 .java 原始碼
+        run: |
+          found="$(git ls-files '*.java')"
+          if [ -n "$found" ]; then
+            echo "::error::偵測到 .java 檔案。本項目 Kotlin-only，請改用 Kotlin 寫。"
+            echo "$found"
+            exit 1
+          fi
+          echo "OK：0 個 .java 檔案"
+
+      - name: 外殼必須是 Kotlin
+        run: |
+          if [ ! -f "android/app/src/main/kotlin/com/hkweather/tv/MainActivity.kt" ]; then
+            echo "::error::找不到 MainActivity.kt"
+            exit 1
+          fi
+          echo "OK：MainActivity.kt 存在"
+
+      - name: 單檔 HTML 必須在
+        run: |
+          if [ ! -f "web/index.html" ]; then
+            echo "::error::找不到 web/index.html"
+            exit 1
+          fi
+          echo "OK：web/index.html $(wc -c < web/index.html) bytes"
+
+      - name: 編譯用腳本不得呼叫 javac
+        run: |
+          if grep -rn "javac" android/ --include="*.ps1" --include="*.sh" --include="*.yml"; then
+            echo "::error::建置腳本出現 javac，本項目不再編譯 Java"
+            exit 1
+          fi
+          echo "OK：建置腳本無 javac"
