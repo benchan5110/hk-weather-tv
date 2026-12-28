@@ -26,19 +26,22 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "SDK 在 $SDK"
-          ls "$SDK" || true
-          CMDLINE="$(find "$SDK/cmdline-tools" -maxdepth 2 -name sdkmanager -type f 2>/dev/null | head -n1)"
+          echo "--- platforms ---"; ls "$SDK/platforms" || true
+          echo "--- build-tools ---"; ls "$SDK/build-tools" || true
+          CMDLINE="$(find "$SDK/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n1)"
           echo "sdkmanager: ${CMDLINE:-找不到}"
           if [ -n "$CMDLINE" ]; then
             echo "$(dirname "$CMDLINE")" >> "$GITHUB_PATH"
-          else
-            echo "::error::runner 沒有 cmdline-tools，無法安裝 SDK 組件"
-            exit 1
           fi
 
       - name: 確保安裝 SDK 組件（android-30 / build-tools 30.0.3）
         run: |
-          sdkmanager "platforms;android-30" "build-tools;30.0.3" | tail -n 3
+          SDK="$ANDROID_SDK_ROOT"
+          if [ -d "$SDK/platforms/android-30" ] && [ -d "$SDK/build-tools/30.0.3" ]; then
+            echo "兩個組件已存在，跳過安裝"
+          else
+            sdkmanager "platforms;android-30" "build-tools;30.0.3" | tail -n 3
+          fi
 
       - uses: gradle/actions/setup-gradle@v4
 
