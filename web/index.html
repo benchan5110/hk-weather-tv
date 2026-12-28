@@ -315,6 +315,82 @@
               border-color:rgba(255,159,107,.38)}
   .vtag.hintish{background:rgba(255,255,255,.07);color:#93a7c2;
                 border-color:rgba(255,255,255,.14);font-weight:600}
+
+  /* 有新版本時 footer 的橙色膠囊（平時不顯示） */
+  .vtag.upd{background:rgba(255,159,107,.18);color:#ffbf95;
+            border-color:rgba(255,159,107,.45)}
+  #updTag{display:none}
+  #updTag.on{display:inline-block}
+
+  /* ---------- 設定面板（按 MENU 開啟）：更新入口統一收在這裡 ---------- */
+  #settings{position:fixed;top:0;right:0;bottom:0;left:0;z-index:88;display:none;
+       background:rgba(4,10,20,.74);
+       -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+       -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}
+  #settings.on{display:-webkit-box;display:-webkit-flex;display:flex}
+  #setCard{width:52vw;background:-webkit-linear-gradient(top,#13253c,#0a1421);
+           background:linear-gradient(160deg,#13253c,#0a1421);
+           border:.14rem solid rgba(255,255,255,.15);border-radius:1.6rem;
+           padding:2.6vh 2.2vw 2vw;
+           display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-flex-direction:column;flex-direction:column;
+           -webkit-box-shadow:0 2.4rem 5.6rem rgba(0,0,0,.65);
+           box-shadow:0 2.4rem 5.6rem rgba(0,0,0,.65)}
+  #setCard > * + *{margin-top:1.7vh}
+  .set-list{display:-webkit-box;display:-webkit-flex;display:flex;
+            -webkit-flex-direction:column;flex-direction:column}
+  .set-row{display:-webkit-box;display:-webkit-flex;display:flex;
+           -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+           padding:1.5vh 1.4vw;border-radius:.9rem;margin-bottom:.9vh;
+           background:rgba(255,255,255,.05);border:.15rem solid transparent;
+           color:#9fb2cc;
+           -webkit-transition:background .12s,border-color .12s,color .12s;
+           transition:background .12s,border-color .12s,color .12s}
+  .set-row .ic{font-size:1.5rem;width:2.4vw;text-align:center;color:#7fa8d6}
+  .set-row .tx{-webkit-flex:1 1 auto;flex:1 1 auto;min-width:0}
+  .set-row .tt{font-size:1.42rem;font-weight:700;color:#dbe7f7;white-space:nowrap}
+  .set-row .st{font-size:1.1rem;color:#7d93b0;margin-top:.35vh;
+               white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .set-row.focus{background:rgba(78,168,255,.26);border-color:#4ea8ff;color:#fff;
+                 -webkit-box-shadow:0 0 0 .12rem rgba(78,168,255,.4),0 .6rem 1.6rem rgba(0,0,0,.5);
+                 box-shadow:0 0 0 .12rem rgba(78,168,255,.4),0 .6rem 1.6rem rgba(0,0,0,.5)}
+  .set-row.focus .tt{color:#fff}
+  .set-row.focus .st{color:#bcd6f2}
+  .set-row.focus .ic{color:#9fd0ff}
+  /* 有新版本那一行轉橙色：一眼睇到「就係喺呢度按」 */
+  .set-row.upd .ic{color:#ffbf95}
+  .set-row.upd .tt{color:#ffcf8f}
+  .set-row.upd .st{color:#dea878}
+  .set-row.upd.focus{background:rgba(255,159,107,.28);border-color:#ff9f6b;
+                     -webkit-box-shadow:0 0 0 .12rem rgba(255,159,107,.42),0 .6rem 1.6rem rgba(0,0,0,.5);
+                     box-shadow:0 0 0 .12rem rgba(255,159,107,.42),0 .6rem 1.6rem rgba(0,0,0,.5)}
+
+  /* ---------- 線上更新浮層 ---------- */
+  #updMask{position:fixed;top:0;right:0;bottom:0;left:0;z-index:90;display:none;
+       background:rgba(4,10,20,.80);
+       -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+       -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center}
+  #updMask.on{display:-webkit-box;display:-webkit-flex;display:flex}
+  .upd-box{width:54vw;background:#13273f;background:linear-gradient(180deg,#13273f,#0d1a2b);
+           border:.14rem solid rgba(78,168,255,.38);border-radius:1.4rem;
+           padding:2.6vh 2.4vw;
+           -webkit-box-shadow:0 1.6rem 4rem rgba(0,0,0,.6);
+           box-shadow:0 1.6rem 4rem rgba(0,0,0,.6)}
+  .upd-h{font-size:1.9rem;font-weight:800;color:#eaf2fb;letter-spacing:.02em}
+  .upd-body{font-size:1.24rem;color:#9fb2cc;line-height:1.75;margin-top:1.2vh}
+  .upd-body b{color:#dbe7f7;font-weight:700}
+  .upd-body .dim{color:#7188a6;font-size:1.12rem}
+  .upd-msg{margin-top:1.1vh;font-size:1.16rem;color:#ffcf8f;min-height:1.25em}
+  .upd-acts{display:-webkit-box;display:-webkit-flex;display:flex;margin-top:1.8vh}
+  .upd-btn{-webkit-flex:0 0 auto;flex:0 0 auto;padding:.5em 1.6em;border-radius:.7rem;
+           font-size:1.28rem;font-weight:700;color:#9fb2cc;
+           background:rgba(255,255,255,.06);border:.12rem solid rgba(255,255,255,.13);
+           -webkit-transition:background .12s,border-color .12s,color .12s;
+           transition:background .12s,border-color .12s,color .12s}
+  .upd-btn + .upd-btn{margin-left:1vw}
+  .upd-btn.focus{background:rgba(78,168,255,.3);border-color:#4ea8ff;color:#fff}
+  .upd-foot{margin-top:1.6vh;font-size:1.1rem;color:#6f86a4}
+  .upd-foot b{color:#a9bcd6;font-weight:700}
 </style>
 </head>
 <body>
@@ -369,9 +445,9 @@
   </div>
 
   <footer>
-    <div class="hint"><b>OK</b> 選地區　<b>&#9664; &#9654;</b> 上／下一個區　<b>&#9650; &#9660;</b> <span id="hintDays">切換視圖</span>　<b>MENU</b> 更新</div>
+    <div class="hint"><b>OK</b> 選地區　<b>&#9664; &#9654;</b> 上／下一個區　<b>&#9650; &#9660;</b> <span id="hintDays">切換視圖</span>　<b>MENU</b> 設定</div>
     <div>
-      <span class="vtag" id="viewTag">預報 5 天</span><span id="stale"></span><span id="upd">資料時間 —</span><span class="ver" id="verTag"></span>
+      <span class="vtag" id="viewTag">預報 5 天</span><span class="vtag upd" id="updTag"></span><span id="stale"></span><span id="upd">資料時間 —</span><span class="ver" id="verTag"></span>
     </div>
   </footer>
 </div>
@@ -391,6 +467,35 @@
       <span><b>&#9664; &#9654; &#9650; &#9660;</b> 移動　<b>OK</b> 選定</span>
       <span><b>返回</b> 取消</span>
     </div>
+  </div>
+</div>
+
+<!-- ===== 設定面板（按 MENU 開啟）：檢查更新／立即更新在這裡 ===== -->
+<div id="settings">
+  <div id="setCard">
+    <div class="pk-head">
+      <div class="pk-title">設定</div>
+      <div class="pk-sub" id="setSub"></div>
+    </div>
+    <div class="set-list" id="setList"></div>
+    <div class="pk-foot">
+      <span><b>&#9650; &#9660;</b> 移動　<b>OK</b> 確定</span>
+      <span><b>返回</b> 關閉</span>
+    </div>
+  </div>
+</div>
+
+<!-- 線上更新提示浮層（只有發現新版本才出現） -->
+<div id="updMask">
+  <div class="upd-box">
+    <div class="upd-h">&#8593; 有新版本可用</div>
+    <div class="upd-body" id="updBody"></div>
+    <div class="upd-msg" id="updMsg"></div>
+    <div class="upd-acts">
+      <div class="upd-btn" id="updBtn0">立即更新</div>
+      <div class="upd-btn" id="updBtn1">稍後</div>
+    </div>
+    <div class="upd-foot"><b>&#9664; &#9654;</b> 選擇　<b>OK</b> 確定　<b>BACK</b> 稍後</div>
   </div>
 </div>
 
@@ -418,7 +523,7 @@
   var API = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php';
   var ICON_BASE = 'https://www.hko.gov.hk/images/HKOWxIconOutline/pic';
   var CACHE_KEY = 'hko_tv_v4';             // v1.5 起升 key：舊快取冇 rain / dataTime 欄位
-  var VER = '1.6';                          // 介面版本，footer 由呢個值顯示（單一來源）
+  var VER = '1.8';                          // 介面版本，footer 由呢個值顯示（單一來源）
   var PREF_KEY = 'hko_tv_pref';
   var GEO_KEY = 'hko_tv_geo';
   var GEO_TTL = 12 * 3600 * 1000;          // IP 定位結果快取 12 小時
@@ -476,6 +581,15 @@
     verTag: document.getElementById('verTag'),
     viewTag: document.getElementById('viewTag'),
     hintDays: document.getElementById('hintDays'),
+    settings: document.getElementById('settings'),
+    setList: document.getElementById('setList'),
+    setSub: document.getElementById('setSub'),
+    updTag: document.getElementById('updTag'),
+    updMask: document.getElementById('updMask'),
+    updBody: document.getElementById('updBody'),
+    updMsg: document.getElementById('updMsg'),
+    updBtn0: document.getElementById('updBtn0'),
+    updBtn1: document.getElementById('updBtn1'),
     descGen: document.getElementById('descGen'),
     descText: document.getElementById('descText'),
     descOut: document.getElementById('descOut'),
@@ -508,7 +622,10 @@
     rainSpan: '',         // 雨量統計時段（startTime–endTime）
     geoCountry: '',       // IP 定位得到嘅國家代碼，用嚟判斷係唔係香港
     pickerOpen: false,
-    pickerIdx: 0
+    pickerIdx: 0,
+    settingsOpen: false,  // 設定面板（MENU）：開著時獨佔方向鍵與 OK
+    setIdx: 0,
+    updOpen: false        // 線上更新浮層是否打開（打開時獨佔方向鍵與 OK）
   };
 
   /* =========================================================
@@ -1250,14 +1367,16 @@
   }
 
   /* =========================================================
-     地區選擇器：第 0 格是「自動定位」，之後是 27 個站
+     地區選擇器：第 0 格是「自動定位」，之後是 27 個站；
+     有新版本時，最尾多一格「更新到 vX」
      ========================================================= */
   var PK_COLS = 6;
 
+  // v1.8：更新入口收進「設定」面板，地區面板只剩「自動定位 + 27 站」
   function totalCells() { return state.stations.length + 1; }
 
   function cellToPlace(i) {
-    if (i <= 0) return '';
+    if (i <= 0 || i > state.stations.length) return '';
     var s = state.stations[i - 1];
     return s ? s.place : '';
   }
@@ -1333,7 +1452,8 @@
   function notifyNative() {
     try {
       if (window.AndroidTV && window.AndroidTV.setPicker) {
-        window.AndroidTV.setPicker(state.pickerOpen ? 1 : 0);
+        // 地區面板、設定面板與更新浮層都係「模態」：任何一個開住，BACK 都唔應該退出 App
+        window.AndroidTV.setPicker((state.pickerOpen || state.updOpen || state.settingsOpen) ? 1 : 0);
       }
     } catch (err) { /* 非 APK 環境，忽略 */ }
   }
@@ -1345,6 +1465,118 @@
     renderPicker();
     el.picker.className = 'on';
     notifyNative();
+  }
+
+  /* =========================================================
+     設定面板（按 MENU 開啟）
+     - 更新入口統一收在這裡：第一行「檢查更新」，發現新版就變成橙色「立即更新」
+     - v1.7 那種「啟動 6 秒後自動彈浮層」已取消：唔會突然蓋住天氣，由用戶自己入來按
+     - 四行：檢查更新 / 重新整理資料 / 地區 / 關閉
+     ========================================================= */
+  var SET_COUNT = 4;
+  var setChecking = false;      // 正在向 GitHub 查詢（顯示「查詢中」）
+
+  function setItems() {
+    var has = updAvailable();
+    var list = [];
+
+    var updSt;
+    if (has) {
+      updSt = '有新版本 ' + updRemote.tag + '（目前 v' + VER + '）　·　按 OK 立即下載並安裝';
+    } else if (setChecking) {
+      updSt = '正在向 GitHub 查詢最新版本…';
+    } else if (updRemote) {
+      updSt = '已是最新版本 v' + VER + '　·　按 OK 再檢查一次';
+    } else {
+      updSt = '按 OK 向 GitHub 查詢最新版本（目前 v' + VER + '）';
+    }
+    list.push({ i: 0, ic: '\u21BB', tt: has ? '立即更新' : '檢查更新', st: updSt, cls: has ? 'upd' : '' });
+
+    var t = el.upd && el.upd.textContent ? el.upd.textContent : '';
+    list.push({
+      i: 1, ic: '\u21BA', tt: '重新整理天氣資料',
+      st: (t ? t.replace('資料時間 ', '上次更新 ') : '') + '　·　按 OK 即時重讀',
+      cls: ''
+    });
+
+    var where = pref.manual
+      ? ('手動 · ' + pref.place)
+      : ('自動定位' + (geoCache && geoCache.station ? ' · ' + geoCache.station : ''));
+    list.push({ i: 2, ic: '\u25C9', tt: '地區', st: where + '　·　按 OK 選擇其他觀測站', cls: '' });
+
+    list.push({ i: 3, ic: '\u2715', tt: '關閉', st: '返回天氣主畫面', cls: '' });
+    return list;
+  }
+
+  function renderSettings() {
+    if (!el.setList) return;
+    var list = setItems();
+    el.setList.textContent = '';
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      var r = document.createElement('div');
+      r.className = 'set-row' + (it.cls ? ' ' + it.cls : '') +
+        (state.setIdx === it.i ? ' focus' : '');
+
+      var ic = document.createElement('div');
+      ic.className = 'ic';
+      ic.textContent = it.ic;
+
+      var tx = document.createElement('div');
+      tx.className = 'tx';
+      var tt = document.createElement('div');
+      tt.className = 'tt';
+      tt.textContent = it.tt;
+      var st = document.createElement('div');
+      st.className = 'st';
+      st.textContent = it.st;
+      tx.appendChild(tt);
+      tx.appendChild(st);
+
+      r.appendChild(ic);
+      r.appendChild(tx);
+      el.setList.appendChild(r);
+    }
+    if (el.setSub) el.setSub.textContent = '版本 v' + VER + '　·　資料：香港天文台開放數據';
+  }
+
+  function openSettings() {
+    state.settingsOpen = true;
+    state.setIdx = 0;
+    renderSettings();
+    el.settings.className = 'on';
+    notifyNative();
+  }
+
+  function closeSettings() {
+    state.settingsOpen = false;
+    el.settings.className = '';
+    notifyNative();
+  }
+
+  function setMove(cmd) {
+    var d = (cmd === 'UP' || cmd === 'PGUP') ? -1 : 1;
+    state.setIdx = (state.setIdx + d + SET_COUNT) % SET_COUNT;
+    renderSettings();
+  }
+
+  function setConfirm() {
+    var i = state.setIdx;
+    if (i === 0) {
+      if (updAvailable()) {           // 已有新版資料：直接開更新浮層（立即更新）
+        closeSettings();
+        openUpd();
+        return;
+      }
+      // 未有新版資料：即場問一次，忽略 6 小時快取
+      setChecking = true;
+      renderSettings();
+      checkUpdate(true);
+      return;
+    }
+    if (i === 1) { closeSettings(); load(); return; }
+    if (i === 2) { closeSettings(); openPicker(); return; }
+    closeSettings();
   }
 
   function closePicker(apply) {
@@ -1400,6 +1632,179 @@
       cells[j].className = cls + (j === i ? ' focus' : '');
     }
     pkSubText();
+  }
+
+  /* =========================================================
+     線上更新：問 GitHub 最新 Release，比版本號，提示用戶更新
+     - 只用 GitHub 公開 API（未登入 60 次／小時／IP；本程式 6 小時才問一次）
+     - 失敗（離線／被牆／超時／API 限流）完全靜默，不影響天氣顯示
+     - 發現新版：footer 橙色膠囊 + 啟動後 6 秒自動彈一次；
+       同一版本按過「稍後」就不再自動彈，之後可由地區面板最尾的「更新到 vX」格進入
+     ========================================================= */
+  var UPD_KEY = 'hko_tv_upd';        // GitHub 最新版快取 {t, tag, apk, size, page}
+  var UPD_SKIP = 'hko_tv_upd_skip';  // 用戶按過「稍後」的版本號
+  var UPD_TTL = 6 * 3600 * 1000;     // 6 小時內不重複問
+  var UPD_REPO = 'benchan5110/hk-weather-tv';
+  var updRemote = null;              // {tag, apk, size, page}
+  var updFocus = 0;                  // 0 = 立即更新, 1 = 稍後
+
+  // 'v1.10' → [1,10]。唔用 parseFloat：否則 1.10 會被當成 1.1，比 1.9 細
+  function verParts(s) {
+    var a = String(s || '').replace(/^v/i, '').split('.');
+    var out = [];
+    for (var i = 0; i < a.length; i++) out.push(parseInt(a[i], 10) || 0);
+    return out;
+  }
+
+  function verNewer(remote, local) {
+    var A = verParts(remote), B = verParts(local);
+    var n = Math.max(A.length, B.length);
+    for (var i = 0; i < n; i++) {
+      var x = A[i] || 0, y = B[i] || 0;
+      if (x > y) return true;
+      if (x < y) return false;
+    }
+    return false;
+  }
+
+  function updAvailable() {
+    return !!(updRemote && updRemote.tag && verNewer(updRemote.tag, VER));
+  }
+
+  function renderUpdTag() {
+    if (!el.updTag) return;
+    if (updAvailable()) {
+      el.updTag.className = 'vtag upd on';
+      el.updTag.textContent = '有新版本 ' + updRemote.tag;
+    } else {
+      el.updTag.className = 'vtag upd';
+      el.updTag.textContent = '';
+    }
+  }
+
+  function applyUpdInfo(info) {
+    updRemote = info || null;
+    renderUpdTag();
+    if (state.settingsOpen) renderSettings();   // 設定面板開住時同步狀態文字
+  }
+
+  // force = true：忽略 6 小時快取，即場問 GitHub（用戶在設定面板手動按「檢查更新」）
+  function checkUpdate(force) {
+    var raw = lsGet(UPD_KEY), c = null;
+    if (raw) {
+      try { c = JSON.parse(raw); } catch (e) { c = null; }
+    }
+    if (!force && c && c.t && c.tag && (Date.now() - c.t) < UPD_TTL) {
+      applyUpdInfo(c);
+      return;
+    }
+    var url = 'https://api.github.com/repos/' + UPD_REPO + '/releases/latest';
+    xhrJson(url, 8000).then(function (d) {
+      setChecking = false;
+      if (!d || !d.tag_name) {
+        if (state.settingsOpen) renderSettings();
+        return;
+      }
+      var list = d.assets || [], apk = '', size = 0, i;
+      for (i = 0; i < list.length; i++) {
+        if (/\.apk$/i.test(list[i].name)) {
+          apk = list[i].browser_download_url || '';
+          size = list[i].size || 0;
+          break;
+        }
+      }
+      var info = { t: Date.now(), tag: d.tag_name, apk: apk, size: size, page: d.html_url || '' };
+      lsSet(UPD_KEY, JSON.stringify(info));
+      applyUpdInfo(info);
+    }).then(null, function () {
+      // 離線／超時／被擋：靜默，唔打擾用戶；設定面板開住就更新狀態文字
+      setChecking = false;
+      if (state.settingsOpen) renderSettings();
+    });
+  }
+
+  function renderUpd() {
+    if (!el.updBody || !updRemote) return;
+    var m = updRemote;
+    var b = el.updBody;
+    b.textContent = '';
+
+    var l1 = document.createElement('div');
+    var cur = document.createElement('b');
+    cur.textContent = 'v' + VER;
+    var to = document.createElement('b');
+    to.textContent = m.tag;
+    l1.appendChild(document.createTextNode('目前版本 '));
+    l1.appendChild(cur);
+    l1.appendChild(document.createTextNode('　→　最新版本 '));
+    l1.appendChild(to);
+    if (m.size) l1.appendChild(document.createTextNode('（' + Math.round(m.size / 1024) + ' KB）'));
+
+    var l2 = document.createElement('div');
+    l2.textContent = '按「立即更新」會下載新 APK，交由系統安裝器接手；選區與設定會保留。';
+
+    var l3 = document.createElement('div');
+    l3.className = 'dim';
+    l3.textContent = '若電視未允許安裝，會先跳到設定頁，允許後返回再按一次。';
+
+    b.appendChild(l1);
+    b.appendChild(l2);
+    b.appendChild(l3);
+
+    if (el.updMsg) el.updMsg.textContent = '';
+    if (el.updBtn0) el.updBtn0.className = 'upd-btn' + (updFocus === 0 ? ' focus' : '');
+    if (el.updBtn1) el.updBtn1.className = 'upd-btn' + (updFocus === 1 ? ' focus' : '');
+  }
+
+  function openUpd() {
+    if (!updAvailable()) return;
+    updFocus = 0;
+    renderUpd();
+    state.updOpen = true;
+    if (el.updMask) el.updMask.className = 'on';
+    notifyNative();
+  }
+
+  function closeUpd(skip) {
+    if (skip && updRemote) lsSet(UPD_SKIP, updRemote.tag);
+    state.updOpen = false;
+    if (el.updMask) el.updMask.className = '';
+    notifyNative();
+  }
+
+  function updMove(cmd) {
+    if (cmd === 'LEFT' || cmd === 'UP') updFocus = 0;
+    else if (cmd === 'RIGHT' || cmd === 'DOWN') updFocus = 1;
+    renderUpd();
+  }
+
+  function updConfirm() {
+    if (updFocus === 1) { closeUpd(true); return; }
+    doUpdate();
+  }
+
+  function doUpdate() {
+    var m = updRemote;
+    if (!m) { closeUpd(false); return; }
+    var api = window.AndroidTV;
+    if (!api || !api.update) {
+      // 非 APK 環境（電腦瀏覽器直接開 HTML）：不能自己裝，退回開 Release 頁
+      if (el.updMsg) el.updMsg.textContent = '此環境不能直接安裝，已嘗試開啟 Release 頁。';
+      if (m.page) { try { window.open(m.page, '_blank'); } catch (e) { /* 被攔 */ } }
+      return;
+    }
+    var r = '';
+    try { r = String(api.update(m.apk || m.page || '')); } catch (e) { r = 'FAIL'; }
+    if (r === 'NEED_PERM') {
+      if (el.updMsg) el.updMsg.textContent = '請在設定中允許「安裝未知應用」，返回後再按一次「立即更新」。';
+      return;
+    }
+    if (r === 'OK') {
+      closeUpd(false);
+      if (el.updTag) { el.updTag.className = 'vtag upd on'; el.updTag.textContent = '下載中…'; }
+      return;
+    }
+    if (el.updMsg) el.updMsg.textContent = '更新啟動失敗，可到 Release 頁面手動下載。';
   }
 
   /* =========================================================
@@ -1974,10 +2379,37 @@
 
   function act(cmd) {
     pokeIdle();   // 有任何按鍵就解除閒置壓暗
+
+    // 殼下載完但拉唔起安裝器（無安裝器／用戶已拒絕）時回報
+    if (cmd === 'UPD_FAIL') {
+      if (el.updTag) {
+        el.updTag.className = 'vtag upd on';
+        el.updTag.textContent = '更新失敗 · 可手動下載';
+      }
+      if (state.settingsOpen) renderSettings();
+      return;
+    }
+
+    // 更新浮層在最上層，優先接管
+    if (state.updOpen) {
+      if (cmd === 'OK') { updConfirm(); return; }
+      if (cmd === 'BACK') { closeUpd(true); return; }
+      if (cmd === 'LEFT' || cmd === 'RIGHT' || cmd === 'UP' || cmd === 'DOWN') updMove(cmd);
+      return;
+    }
+
+    // 設定面板（MENU）：第二層模態，優先於地區面板
+    if (state.settingsOpen) {
+      if (cmd === 'OK') { setConfirm(); return; }
+      if (cmd === 'BACK') { closeSettings(); return; }
+      if (cmd === 'UP' || cmd === 'DOWN' || cmd === 'PGUP' || cmd === 'PGDN') { setMove(cmd); return; }
+      return;
+    }
+
     if (state.pickerOpen) {
       if (cmd === 'OK') { closePicker(true); return; }
       if (cmd === 'BACK') { closePicker(false); return; }
-      if (cmd === 'MENU') { load(); return; }
+      if (cmd === 'MENU') { closePicker(false); openSettings(); return; }
       if (cmd === 'PGUP' || cmd === 'PGDN') {
         var base = state.pickerIdx + (cmd === 'PGUP' ? -PK_COLS : PK_COLS);
         var last = totalCells() - 1;
@@ -1995,7 +2427,7 @@
     else if (cmd === 'PGDN') step(PG_STEP);
     else if (cmd === 'UP' || cmd === 'DOWN') toggleDays();
     else if (cmd === 'OK') openPicker();
-    else if (cmd === 'MENU') load();
+    else if (cmd === 'MENU') openSettings();
     else if (cmd === 'BACK' && state.dayCount !== 5) { state.dayCount = 5; renderView(); }   // 先退回 5 天再看下次
   }
 
@@ -2005,8 +2437,8 @@
   window.addEventListener('keydown', function (e) {
     var k = keyName(e);
     if (!k) return;
-    // 面板未開且已在 5 天模式時唔攔返回鍵，等系統正常退出 App
-    if (k === 'BACK' && !state.pickerOpen && state.dayCount === 5) return;
+    // 設定面板／地區面板／更新浮層未開，且已在 5 天模式時唔攔返回鍵，等系統正常退出 App
+    if (k === 'BACK' && !state.pickerOpen && !state.updOpen && !state.settingsOpen && state.dayCount === 5) return;
     // APK 殼內：MENU／上一頁／下一頁由 Kotlin 側轉發（WebView 會自己吞鍵），避免重複觸發
     if ((k === 'MENU' || k === 'PGUP' || k === 'PGDN') && window.AndroidTV) return;
     if (e.cancelable) e.preventDefault();
@@ -2065,6 +2497,10 @@
   }
 
   load();
+
+  // 線上更新：只靜默查一次（有新版本就在 footer 出橙色膠囊、設定面板轉橙色），
+  // 唔會自己彈窗；用戶按 MENU → 設定 → 立即更新 才下載
+  checkUpdate();
 })();
 </script>
 </body>

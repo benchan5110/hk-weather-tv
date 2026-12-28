@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.hkweather.tv"
-    android:versionCode="6"
-    android:versionName="1.6">
+    android:versionCode="8"
+    android:versionName="1.8">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="30" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 線上更新：下載新 APK 後交系統安裝器（Android 8.0+ 需要；低版本自動忽略） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- 電視：唔要求 touchscreen，唔強制 leanback（手機盒／平板亦裝得到） -->
     <uses-feature android:name="android.software.leanback" android:required="false" />

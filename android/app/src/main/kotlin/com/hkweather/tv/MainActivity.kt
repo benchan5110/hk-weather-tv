@@ -2,8 +2,16 @@ package com.hkweather.tv
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -22,9 +30,9 @@ import java.io.InputStream
  *
  * 這個檔案只做四件事，全部業務邏輯都在 assets/index.html：
  *   1. 建立全屏 WebView 並載入 assets（經 shouldInterceptRequest 映射）
- *   2. 把 BACK／MENU 兩鍵轉發給頁面的 window.__tv()
+ *   2. 把 BACK／MENU／PageUp／PageDown 這幾個 WebView 唔會派給頁面的鍵轉發給 window.__tv()
  *   3. 接收頁面回報的面板／視圖狀態（AndroidTV.setPicker / setView）
- *   4. 主文檔載入失敗時回退到 file:///android_asset/index.html
+ *   4. 線上更新：代頁面下載新 APK（DownloadManager）並拉起系統安裝器
  *
  * 設計取捨：
  * - 用 http://localhost/ 映射而不用 file://：頁面 origin 是正常 http，
@@ -34,6 +42,8 @@ import java.io.InputStream
  *   BACK 與 MENU 兩個鍵 WebView 不會傳給頁面，所以在原生層攔。
  * - 頁面透過 setView() 告訴原生「現在是 5 天／9 天／走勢圖」，
  *   非 5 天時 BACK 先交頁面退回 5 天，不會一按就退出 App。
+ * - 更新下載用 DownloadManager 自己管檔案，完成後用佢提供的 content:// URI
+ *   交系統安裝器，所以不需要 FileProvider，也不用 WRITE_EXTERNAL_STORAGE。
  *
  * 最低支援 Android 5.0（API 21）。只用 Activity + WebView 這批
  * 從 Android 5 到 14 都沒變過的 API，是整個 Android 裡最不容易壞的一層。
@@ -53,13 +63,35 @@ class MainActivity : Activity() {
     /** 只回退一次，避免錯誤循環 */
     private var usedFileFallback = false
 
+    /** 線上更新：最近一次下載的 id 同 manager（DownloadManager 由系統持有） */
+    private var dlId = -1L
+    private var dlManager: DownloadManager? = null
+    private var dlReceiver: BroadcastReceiver? = null
+    /**
+     * 下載已完成、安裝器已拉過。
+     * 用途一：避免 onResume 每次都再彈一次安裝器。
+     * 用途二：Android 10 起 App 在後台不能 startActivity，下載完成那一刻若 App 已切走，
+     *        拉安裝器會靜默失敗；回到前台時靠 onResume 補拉一次。
+     */
+    private var dlInstalled = false
+
+    private fun prefs() = getSharedPreferences("hkw_upd", Context.MODE_PRIVATE)
+
     companion object {
         private const val BASE = "http://localhost/"
+        private const val KEY_DL = "dl_id"
+        private const val KEY_DL_DONE = "dl_done"
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // 恢復上次更新下載的狀態：App 重開後 onResume 仍能補拉安裝器
+        prefs().let {
+            dlId = it.getLong(KEY_DL, -1L)
+            dlInstalled = it.getBoolean(KEY_DL_DONE, false)
+        }
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Build.VERSION.SDK_INT >= 16) {
@@ -193,7 +225,142 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun api(): Int = 1
+        fun api(): Int = 2
+
+        /**
+         * 線上更新：頁面確認要更新後呼叫。
+         * 回傳字串給 JS，讓頁面決定顯示什麼：
+         *   OK        = 已排入下載，完成後會自動拉起安裝器
+         *   NEED_PERM = Android 8+ 未允許安裝未知應用，已跳去設定頁
+         *   NOURL     = 沒有可用下載網址
+         *   FAIL      = DownloadManager 出錯
+         */
+        @JavascriptInterface
+        fun update(url: String): String {
+            if (url.isEmpty() || !url.startsWith("https://")) return "NOURL"
+
+            // Android 8.0 起，每個 App 要另外允許「安裝未知應用」
+            if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                try {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                } catch (e: Exception) {
+                    // 個別 ROM 冇呢個設定頁，仍然讓用戶手動去開
+                }
+                return "NEED_PERM"
+            }
+
+            return try {
+                val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                dlManager = dm
+
+                // 同一個下載仍在跑：唔重複排（兩個請求爭同一個檔會一齊失敗）
+                if (dlId > 0 && !dlInstalled && downloadStatus(dlId) == DownloadManager.STATUS_RUNNING) {
+                    registerDlReceiver()
+                    return "OK"
+                }
+                // 舊的下載已結束（成功／失敗）：先清走，免得新檔案寫唔入
+                if (dlId > 0) {
+                    try { dm.remove(dlId) } catch (e: Exception) { /* 已不存在 */ }
+                    dlId = -1L
+                }
+
+                val req = DownloadManager.Request(Uri.parse(url)).apply {
+                    setTitle("HK Weather TV")
+                    setDescription("更新 APK")
+                    setMimeType("application/vnd.android.package-archive")
+                    setNotificationVisibility(
+                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                    )
+                    // App 私有外部目錄：API 19 起唔需要儲存權限
+                    setDestinationInExternalFilesDir(
+                        this@MainActivity,
+                        Environment.DIRECTORY_DOWNLOADS,
+                        "HKWeatherTV-update.apk"
+                    )
+                }
+                dlId = dm.enqueue(req)
+                dlInstalled = false
+                prefs().edit().putLong(KEY_DL, dlId).putBoolean(KEY_DL_DONE, false).apply()
+                registerDlReceiver()
+                "OK"
+            } catch (e: Exception) {
+                "FAIL"
+            }
+        }
+    }
+
+    /** 查某個下載的狀態；取唔到就回 -1（App 重啟後 dlManager 為空，這裡自己再取一次） */
+    private fun downloadStatus(id: Long): Int {
+        if (id <= 0) return -1
+        val dm = dlManager
+            ?: (getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager)
+            ?: return -1
+        val c = try {
+            dm.query(DownloadManager.Query().setFilterById(id))
+        } catch (e: Exception) {
+            return -1
+        } ?: return -1
+        return try {
+            if (c.moveToFirst()) c.getInt(c.getColumnIndex(DownloadManager.COLUMN_STATUS)) else -1
+        } catch (e: Exception) {
+            -1
+        } finally {
+            c.close()
+        }
+    }
+
+    /** 下載完成就去拉起系統安裝器（只認自己排的那個 id） */
+    private fun registerDlReceiver() {
+        if (dlReceiver != null) return
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+                val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+                if (id != dlId) return
+                // 斷網、空間不足都會發同一個廣播；唔查狀態就會永遠卡住「下載中」
+                if (downloadStatus(id) == DownloadManager.STATUS_SUCCESSFUL) {
+                    installDownloaded()
+                } else {
+                    send("UPD_FAIL")
+                }
+            }
+        }
+        try {
+            registerReceiver(r, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE))
+            dlReceiver = r
+        } catch (e: Exception) {
+            // 註冊失敗：用戶仍可從通知欄點已完成的下載
+        }
+    }
+
+    private fun installDownloaded() {
+        if (dlInstalled) return
+        val dm = (getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager) ?: return
+        dlManager = dm
+        val uri: Uri = try {
+            dm.getUriForDownloadedFile(dlId) ?: run { send("UPD_FAIL"); return }
+        } catch (e: Exception) {
+            send("UPD_FAIL")
+            return
+        }
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+            dlInstalled = true
+            prefs().edit().putBoolean(KEY_DL_DONE, true).apply()
+        } catch (e: Exception) {
+            // 拉唔起安裝器（後台限制／無 Activity／用戶已拒絕）：交頁面顯示提示
+            send("UPD_FAIL")
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -236,9 +403,20 @@ class MainActivity : Activity() {
         super.onResume()
         web.onResume()
         web.requestFocus()
+        // Android 10 起 App 在後台不能 startActivity：更新下載完成那一刻若已切走，
+        // 安裝器會拉唔起，回到前台補拉一次
+        if (dlId > 0 && !dlInstalled && downloadStatus(dlId) == DownloadManager.STATUS_SUCCESSFUL) {
+            installDownloaded()
+        }
     }
 
     override fun onDestroy() {
+        try {
+            dlReceiver?.let { unregisterReceiver(it) }
+        } catch (e: Exception) {
+            // 未註冊／已註銷
+        }
+        dlReceiver = null
         web.loadUrl("about:blank")
         web.destroy()
         super.onDestroy()
